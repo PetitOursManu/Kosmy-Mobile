@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-16",
+  "updated": "2026-12-05",
   "github": "https://github.com/PetitOursManu",
   "kosmy": {
     "repo": "Kosmy-Mobile",
@@ -152,6 +152,21 @@
       "text": {
         "fr": { "line": "Comprendre sa fiche de paie, ligne par ligne.", "more": "Explications classées par catégories et mots-clés · éditeur riche" },
         "en": { "line": "Understand your payslip, line by line.", "more": "Explanations sorted by category and keyword · rich editor" }
+      }
+    },
+    {
+      "id": "threadlines", "n": "09", "name": "Threadlines", "theme": "work",
+      "color": "#6e94fa", "ink": "#0a0f1f", "logo": "logos/threadlines.png",
+      "repo": "threadlines", "platforms": ["Desktop", "Web", "Android", "Docker"],
+      "text": {
+        "fr": { "line": "L'atelier de vos agents de code, jusque dans votre poche.", "more": "Claude Code, Codex, OpenCode, Cursor… dans un même fil · pull requests, navigateur et Git à côté du chat · appli Android reliée à votre ordinateur par QR code · alertes quand un fil a besoin de vous · version communautaire, fork de Threadlines" },
+        "en": { "line": "The workshop for your coding agents, now in your pocket.", "more": "Claude Code, Codex, OpenCode, Cursor… in one thread · pull requests, a browser and Git beside the chat · Android app paired with your computer by QR code · alerts when a thread needs you · community build, a fork of Threadlines" }
+      },
+      "android": {
+        "name": "Threadlines Mobile",
+        "package": "io.github.petitoursmanu.threadlines",
+        "repo": "threadlines",
+        "assetPattern": "^threadlines-mobile-[0-9.]+(-[0-9]+)?\\.apk$"
       }
     }
   ]

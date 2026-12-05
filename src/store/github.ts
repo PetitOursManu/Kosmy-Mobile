@@ -99,10 +99,14 @@ export function pickApk(assets: ReleaseAsset[], deviceAbis: string[], pattern?: 
   return apks.find((a) => !ABIS.some((abi) => abiIn(a.name, abi))) ?? null;
 }
 
-/** "v1.5.7" → [1, 5, 7] ; null si le texte ne contient pas de numéro de version. */
+/**
+ * "v1.5.7" → [1, 5, 7] ; null si le texte ne contient pas de numéro de version.
+ * Une révision numérique compte comme un chiffre de plus : "mobile-v0.13.0-2" → [0, 13, 0, 2],
+ * pour qu'elle passe devant "0.13.0". Les suffixes non numériques ("-debug", "-beta.1") sont ignorés.
+ */
 export function parseVersion(v: string | null | undefined): number[] | null {
-  const m = String(v ?? "").match(/\d+(?:\.\d+)*/);
-  return m ? m[0].split(".").map(Number) : null;
+  const m = String(v ?? "").match(/\d+(?:\.\d+)*(?:-\d+(?![\w.]))?/);
+  return m ? m[0].split(/[.-]/).map(Number) : null;
 }
 
 export function compareVersions(a: number[], b: number[]): number {

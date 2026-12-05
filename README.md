@@ -1,7 +1,7 @@
 # Kosmy pour Android
 
 Le catalogue des applications open source de [PetitOursManu](https://github.com/PetitOursManu), dans sa version mobile.
-Kosmy présente les huit applis du site vitrine, et sert de « store » : elle installe et met à jour les
+Kosmy présente les applis du catalogue, et sert de « store » : elle installe et met à jour les
 versions Android publiées dans les releases GitHub de chaque dépôt.
 
 - **Accueil** : le logo Kosmy et les orbites animées, un anneau par thème.
