@@ -5,6 +5,7 @@ import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { hostOf, isCleartext, useAdmin, type AdminSpace } from "../../admin/AdminProvider";
+import { BoardLogo } from "../../admin/BoardLogo";
 import { SpaceLogo } from "../../admin/SpaceLogo";
 import { useCatalog } from "../../catalog/CatalogProvider";
 import { AppLogo } from "../../components/AppLogo";
@@ -177,8 +178,11 @@ function BoardSection() {
   if (!b) {
     return (
       <View style={styles.board}>
-        <Mono color={colors.paper}>Kosmy Board</Mono>
-        <Body size={14} style={{ marginTop: 6 }}>
+        <View style={styles.boardHead}>
+          <BoardLogo size={40} />
+          <Mono color={colors.paper}>Kosmy Board</Mono>
+        </View>
+        <Body size={14} style={{ marginTop: 12 }}>
           Retrouvez ici les instances déjà ajoutées sur votre Kosmy Board, et inversement. Vous ne vous connectez qu'une fois.
         </Body>
         {admin.syncError && (
@@ -202,11 +206,14 @@ function BoardSection() {
 
   return (
     <View style={styles.board}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <View style={[styles.dot, { backgroundColor: admin.syncError ? colors.danger : colors.signal }]} />
-        <Mono color={colors.paper}>Kosmy Board · Synchronisé</Mono>
+      <View style={styles.boardHead}>
+        <BoardLogo size={40} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={[styles.dot, { backgroundColor: admin.syncError ? colors.danger : colors.signal }]} />
+          <Mono color={colors.paper}>Kosmy Board · Synchronisé</Mono>
+        </View>
       </View>
-      <Body size={14} color={colors.paper} style={{ marginTop: 8 }} numberOfLines={1}>
+      <Body size={14} color={colors.paper} style={{ marginTop: 12 }} numberOfLines={1}>
         {b.user.name} · {b.user.email}
       </Body>
       <Mono size={10} numberOfLines={1} style={{ marginTop: 4 }}>
@@ -320,6 +327,7 @@ const styles = StyleSheet.create({
   quick: { flexDirection: "row", flexWrap: "wrap", gap: 14, marginTop: 18 },
   quickItem: { width: 58, alignItems: "center", gap: 6 },
   board: { marginTop: 34, borderWidth: 1, borderColor: colors.line, borderRadius: 20, padding: 20, backgroundColor: colors.panel },
+  boardHead: { flexDirection: "row", alignItems: "center", gap: 12 },
   boardActions: { flexDirection: "row", gap: 24, marginTop: 16 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   notifRow: {

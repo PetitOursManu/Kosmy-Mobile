@@ -62,4 +62,13 @@ await onCanvas(196, 164, { ...BG, alpha: 1 }, "assets/favicon.png");
 await onCanvas(1024, 630, clear, "assets/splash-icon.png");
 await sharp(crop).resize(720, 720).png().toFile("assets/brand/kosmy-mark.png");
 
+// Logo de Kosmy Board (assets/brand/kosmy-board-logo.webp, K + anneau + pastille « B ») :
+// une tuile carrée sur son fond noir, pour les écrans du Board (carte Admin, connexion, notifications).
+// Dessin mesuré : 198–1066 × 231–954, donc centré en (632, 592) ; 525 px de rayon laissent une marge.
+await sharp("assets/brand/kosmy-board-logo.webp")
+  .extract({ left: 632 - 525, top: 592 - 525, width: 1050, height: 1050 })
+  .resize(288, 288)
+  .png()
+  .toFile("assets/brand/kosmy-board-tile.png");
+
 console.log("Icônes générées.");

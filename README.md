@@ -86,6 +86,10 @@ npx expo start --dev-client
 
 Vérifications : `npx tsc --noEmit`.
 
+Les logos sont dans `assets/brand/` : `kosmy-logo.webp` pour Kosmy, `kosmy-board-logo.webp` pour Kosmy Board
+(affiché sur la carte Kosmy Board de l'onglet Admin, l'écran de connexion au Board et l'écran Notifications).
+Après avoir changé l'un d'eux, `npm run icons` régénère l'icône, l'image de démarrage et les tuiles utilisées dans l'appli.
+
 Le dossier `android/` est généré par Expo (`npx expo prebuild`) et n'est pas versionné.
 Toute la configuration native passe par `app.json`, les plugins de `plugins/` et le module `modules/kosmy-installer`.
 
@@ -130,6 +134,8 @@ Android refusera d'installer les futures versions de Kosmy par-dessus l'actuelle
   le mot de passe circulerait en clair.
 
 ### Synchronisation avec Kosmy Board
+
+<img src="assets/brand/kosmy-board-logo.webp" width="96" alt="Logo de Kosmy Board : le K de Kosmy, son anneau et une pastille « B »">
 
 [Kosmy Board](https://github.com/PetitOursManu/Kosmy-Board) est l'équivalent web de l'onglet Admin, avec des comptes.
 Dans l'onglet Admin, **Kosmy Board → Se connecter** (adresse du Board, e-mail, mot de passe, et code si la double
