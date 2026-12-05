@@ -7,6 +7,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAdmin } from "../admin/AdminProvider";
+import { BoardLogo } from "../admin/BoardLogo";
 import { SpaceLogo } from "../admin/SpaceLogo";
 import { StatusScrim } from "../components/Decor";
 import { Body, Em, Mono, Serif } from "../components/Typo";
@@ -103,7 +104,10 @@ export default function NotificationsScreen() {
         </Pressable>
 
         <Animated.View entering={fade(0)} style={{ marginTop: 26 }}>
-          <Mono style={{ marginBottom: 14 }}>Kosmy Board</Mono>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 }}>
+            <BoardLogo size={36} />
+            <Mono>Kosmy Board</Mono>
+          </View>
           <Serif size={52} accessibilityRole="header">
             Vos <Em color={colors.signal}>notifications</Em>
           </Serif>

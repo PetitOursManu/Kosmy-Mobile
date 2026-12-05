@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { hostOf, isCleartext, normalizeBase, useAdmin } from "../admin/AdminProvider";
 import { BoardError, boardApi, boardMessage } from "../admin/board";
+import { BoardLogo } from "../admin/BoardLogo";
 import { Field } from "../components/Field";
 import { Body, Em, Mono, Serif } from "../components/Typo";
 import { colors, ease, gutter } from "../theme";
@@ -93,7 +94,10 @@ export default function BoardLogin() {
         </Pressable>
 
         <Animated.View entering={fade(0)}>
-          <Mono style={{ marginBottom: 14 }}>Kosmy Board</Mono>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 }}>
+            <BoardLogo size={36} />
+            <Mono>Kosmy Board</Mono>
+          </View>
           <Serif size={50} accessibilityRole="header">
             {ticket ? (
               <>
