@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 
+import { SpaceLogo } from "../admin/SpaceLogo";
 import { useCatalog } from "../catalog/CatalogProvider";
 import { formatSize } from "../store/github";
 import type { AppStatus } from "../store/StoreProvider";
@@ -34,17 +35,23 @@ export function InstallRow({ status, index = 0 }: { status: AppStatus; index?: n
   const { appById } = useCatalog();
   const app = appById[status.item.id];
   const self = status.item.self;
+  const external = status.item.external;
 
   return (
     <Animated.View entering={rowEntering(index * 70)} style={styles.row}>
       <Pressable
         style={styles.main}
-        disabled={self || !app}
-        onPress={() => app && router.push({ pathname: "/app/[id]", params: { id: app.id } })}
+        disabled={self || (!app && !external)}
+        onPress={() => {
+          if (app) router.push({ pathname: "/app/[id]", params: { id: app.id } });
+          else if (external) router.push({ pathname: "/externe/[id]", params: { id: external.id } });
+        }}
         accessibilityRole={self ? undefined : "button"}
       >
         {app ? (
           <AppLogo app={app} size={48} />
+        ) : external ? (
+          <SpaceLogo space={{ appId: null, name: external.name }} size={48} />
         ) : (
           <View style={styles.self}>
             <Image source={MARK} style={{ width: 40, height: 40 }} contentFit="contain" />

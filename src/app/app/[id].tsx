@@ -97,6 +97,8 @@ export default function AppDetail() {
   }
 
   const s = store.statuses[app.id];
+  // Kosmy Board : sa version Android, c'est Kosmy elle-même.
+  const self = catalog.kosmy.app === app.id && !app.android ? store.statuses.kosmy : undefined;
   const theme = themeById[app.theme];
   const repoUrl = `${catalog.github.replace(/\/+$/, "")}/${app.repo}`;
   const apkRepoUrl = app.android ? `${catalog.github.replace(/\/+$/, "")}/${app.android.repo}/releases` : null;
@@ -243,6 +245,30 @@ export default function AppDetail() {
                   </Body>
                 </Pressable>
               )}
+            </>
+          ) : self ? (
+            <>
+              <Serif size={36}>
+                Kosmy
+                {self.state === "update" ? <Em color={colors.signal}> · nouvelle version</Em> : null}
+              </Serif>
+              <Mono size={10} style={{ marginTop: 8 }} color={self.state === "update" && !self.task ? colors.signal : colors.mute}>
+                {versionLine(self)}
+              </Mono>
+              <Body style={{ marginTop: 12 }}>
+                L'appli Android de {app.name}, c'est Kosmy : celle que vous avez entre les mains. Reliez-la à votre Board dans l'onglet
+                Admin pour retrouver vos instances et recevoir ses notifications.
+              </Body>
+              {self.state === "update" || self.task ? (
+                <View style={{ marginTop: 20 }}>
+                  <ActionButton status={self} wide />
+                </View>
+              ) : null}
+              <Pressable onPress={() => router.navigate("/admin")} style={{ marginTop: 18 }} accessibilityRole="button">
+                <Body size={15} weight="semi" color={colors.signal}>
+                  Relier Kosmy à mon Board →
+                </Body>
+              </Pressable>
             </>
           ) : (
             <>

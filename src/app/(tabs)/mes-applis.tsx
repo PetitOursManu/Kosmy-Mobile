@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,7 +17,10 @@ export default function MesApplis() {
   const { catalog, refresh: refreshCatalog } = useCatalog();
   const store = useStore();
 
-  const all = catalog.apps.filter((a) => a.android).map((a) => store.statuses[a.id]).filter(Boolean);
+  const all = [
+    ...catalog.apps.filter((a) => a.android).map((a) => store.statuses[a.id]),
+    ...store.externals.map((e) => store.statuses[e.id]),
+  ].filter(Boolean);
   const updates = all.filter((s) => s.state === "update");
   const installed = all.filter((s) => s.installed && s.state !== "update");
   const available = all.filter((s) => !s.installed);
@@ -82,6 +86,29 @@ export default function MesApplis() {
       {section("Installées", installed, 220)}
       {section("À installer", available, 290)}
 
+      <Animated.View entering={fade(330)} style={{ marginTop: 34 }}>
+        <Pressable
+          onPress={() => router.push("/externe/ajout")}
+          style={({ pressed }) => [styles.add, pressed && { opacity: 0.7 }]}
+          accessibilityRole="button"
+        >
+          <View style={styles.plus}>
+            <Body size={24} color={colors.signal} style={{ lineHeight: 28 }}>
+              +
+            </Body>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Body weight="semi" size={16} color={colors.paper}>
+              Ajouter une appli depuis GitHub
+            </Body>
+            <Body size={13} color={colors.mute}>
+              N'importe quel dépôt qui publie un APK dans ses releases
+            </Body>
+          </View>
+          <Mono color={colors.signal}>→</Mono>
+        </Pressable>
+      </Animated.View>
+
       {self && (
         <Animated.View entering={fade(360)} style={{ marginTop: 34 }}>
           <Mono style={{ marginBottom: 6 }}>Kosmy</Mono>
@@ -108,6 +135,26 @@ export default function MesApplis() {
 }
 
 const styles = StyleSheet.create({
+  add: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    padding: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.panel,
+  },
+  plus: {
+    width: 48,
+    height: 48,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.signal,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   all: {
     marginTop: 24,
     height: 52,
