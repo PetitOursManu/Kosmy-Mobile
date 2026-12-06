@@ -19,7 +19,18 @@ const BUNDLED_LOGOS: Record<string, number> = {
   "logos/calendy.png": require("../../catalog/logos/calendy.png"),
   "logos/crafty.png": require("../../catalog/logos/crafty.png"),
   "logos/cleardoc.png": require("../../catalog/logos/cleardoc.png"),
+  "logos/correcty.png": require("../../catalog/logos/correcty.png"),
+  "logos/sprixy.png": require("../../catalog/logos/sprixy.png"),
+  "logos/torry.png": require("../../catalog/logos/torry.png"),
+  "logos/kosmyboard.png": require("../../catalog/logos/kosmyboard.png"),
+  "logos/threadlines.png": require("../../catalog/logos/threadlines.png"),
 };
+
+/**
+ * Un logo qui change garde son nom de fichier, avec « ?v=2 » dans le catalogue :
+ * l'adresse change, donc le cache d'images ne ressert pas l'ancien logo.
+ */
+const bundledLogo = (path: string) => BUNDLED_LOGOS[path.replace(/[?#].*$/, "")];
 
 type Source = "bundled" | "cache" | "remote";
 
@@ -78,7 +89,10 @@ export function sanitize(raw: unknown): Catalog | null {
     schema: 1,
     updated: isStr(c.updated) ? c.updated : "",
     github: isStr(c.github) ? c.github : bundled.github,
-    kosmy: c.kosmy && isStr(c.kosmy.repo) && isStr(c.kosmy.package) ? c.kosmy : bundled.kosmy,
+    kosmy:
+      c.kosmy && isStr(c.kosmy.repo) && isStr(c.kosmy.package)
+        ? { repo: c.kosmy.repo, package: c.kosmy.package, app: isStr(c.kosmy.app) ? c.kosmy.app : undefined }
+        : bundled.kosmy,
     themes,
     apps: apps.map((a) => ({
       ...a,
@@ -144,7 +158,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
       themeById: Object.fromEntries(catalog.themes.map((t) => [t.id, t])),
       appById: Object.fromEntries(catalog.apps.map((a) => [a.id, a])),
       logo: (app) => {
-        const local = BUNDLED_LOGOS[app.logo];
+        const local = bundledLogo(app.logo);
         if (source === "bundled" && local) return { source: local };
         const remote = assetUrl(app.logo);
         return { source: { uri: remote, cacheKey: remote }, placeholder: local };

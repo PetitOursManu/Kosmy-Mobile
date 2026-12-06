@@ -7,6 +7,7 @@ versions Android publiées dans les releases GitHub de chaque dépôt.
 - **Accueil** : le logo Kosmy et les orbites animées, un anneau par thème.
 - **Catalogue** : l'index des applis, filtrable par thème, et une fiche par appli.
 - **Mes applis** : installer, mettre à jour, ouvrir. Un badge compte les mises à jour disponibles.
+  On peut aussi y ajouter n'importe quelle appli Android publiée sur GitHub, hors catalogue.
 - **Admin** : le panneau d'administration de vos instances (Kanby, Crafty, Lumy…), même pour les applis
   qui n'existent que sur le web. On donne l'adresse de son instance, on se connecte dans la page, et Kosmy garde la session.
 
@@ -55,6 +56,13 @@ Si l'interface existe en plusieurs langues, listez-les en codes à deux lettres.
 ```json
 "languages": ["fr", "en", "de"]
 ```
+
+Quand un logo change, gardez son nom de fichier et ajoutez `?v=2` (puis `?v=3`…) à son chemin dans le catalogue,
+par exemple `"logo": "logos/kanby.png?v=2"` : l'adresse change, donc les téléphones ne gardent pas l'ancien logo en cache.
+Pour les captures, donnez un nouveau nom au fichier (ex. `01-98498819.webp`) pour la même raison.
+
+Kosmy Board n'a pas de bloc `android` : son appli Android, c'est Kosmy. Le champ `"app": "kosmyboard"` du bloc `kosmy`
+indique la fiche concernée, qui affiche alors la version de Kosmy installée.
 
 Les points forts (`text.fr.more`) sont séparés par ` · ` : la fiche en affiche un par ligne.
 
@@ -121,6 +129,22 @@ Android refusera d'installer les futures versions de Kosmy par-dessus l'actuelle
 4. L'installation passe par une session `PackageInstaller`. La première fois, Android demande d'autoriser Kosmy
    comme source d'applications : un écran l'explique, ouvre le bon réglage, et l'installation reprend au retour.
 5. Quand Kosmy a installé une appli elle-même, les mises à jour suivantes peuvent se faire sans confirmation (Android 12 et plus).
+
+## Applis ajoutées depuis GitHub
+
+Dans **Mes applis → Ajouter une appli depuis GitHub**, on colle l'adresse d'un dépôt
+(`https://github.com/proprio/depot`, `github.com/proprio/depot/releases` ou `proprio/depot`).
+
+- Kosmy vérifie que le dépôt existe et que sa dernière release contient un APK, puis l'ajoute à la liste.
+  Les dépôts des applis du catalogue et celui de Kosmy sont refusés : ils sont déjà suivis.
+- Si la release contient plusieurs APK sans architecture dans leur nom (ex. `-foss.apk` et `-play.apk`), on choisit le bon une fois.
+  Kosmy en tire une expression régulière (les nombres deviennent `\d+`) pour retrouver le même fichier aux versions suivantes.
+- L'identifiant Android de l'appli n'est connu qu'à sa première installation par Kosmy : il est alors enregistré, et chaque
+  mise à jour doit installer le même package. Android, lui, refuse une mise à jour qui n'est pas signée par le même auteur.
+- L'installation, les mises à jour et le badge fonctionnent comme pour les applis du catalogue.
+- La liste est gardée sur le téléphone seulement (`AsyncStorage`). « Retirer de mes applis » arrête le suivi,
+  sans désinstaller l'appli (sauf si on choisit « Désinstaller aussi »).
+- Kosmy ne vérifie pas le contenu de ces APK : l'écran d'ajout rappelle de n'ajouter que des dépôts de confiance.
 
 ## Espaces admin : comment ça marche
 

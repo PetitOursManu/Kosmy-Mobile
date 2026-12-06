@@ -57,6 +57,8 @@ export default function RootLayout() {
             <Stack.Screen name="espace/[id]" options={{ animation: "fade_from_bottom" }} />
             <Stack.Screen name="espace/edition" options={{ animation: "slide_from_bottom" }} />
             <Stack.Screen name="board" options={{ animation: "slide_from_bottom" }} />
+            <Stack.Screen name="externe/ajout" options={{ animation: "slide_from_bottom" }} />
+            <Stack.Screen name="externe/[id]" />
             <Stack.Screen name="notifications" />
           </Stack>
           <PermissionSheet />
