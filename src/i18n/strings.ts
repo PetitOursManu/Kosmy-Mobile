@@ -85,6 +85,8 @@ export const fr = {
     available: "À installer",
     noKosmyRelease: "Aucune release de Kosmy n'est encore publiée sur GitHub.",
     kosmyUnknown: "Impossible de vérifier la version de Kosmy pour le moment.",
+    addExternal: "Ajouter une appli depuis GitHub",
+    addExternalText: "N'importe quel dépôt qui publie un APK dans ses releases",
     pull: "Tirez vers le bas pour vérifier les mises à jour",
   },
 
@@ -123,8 +125,10 @@ export const fr = {
       failure: "L'installation a échoué.",
       no_apk: "Aucun APK de cette release ne convient à votre appareil.",
       not_apk: "Le fichier téléchargé n'est pas un APK valide.",
+      is_kosmy: "Cet APK installe Kosmy elle-même : sa mise à jour se fait dans « Mes applis ».",
     } as Record<string, string>,
     wrongPackage: (got: string, expected: string) => `Ce fichier installe « ${got} » au lieu de « ${expected} ».`,
+    alreadyListed: (name: string) => `Cet APK installe « ${name} », déjà dans Kosmy. Installez-la depuis sa ligne.`,
   },
 
   permission: {
@@ -172,6 +176,53 @@ export const fr = {
     adminText: (name: string) => `Gérez votre instance de ${name} depuis Kosmy : il suffit de son adresse.`,
     addInstance: "Ajouter mon instance →",
     source: "Code source",
+    /* Kosmy Board : sa version Android, c'est Kosmy elle-même. */
+    selfText: (name: string) =>
+      `L'appli Android de ${name}, c'est Kosmy : celle que vous avez entre les mains. Reliez-la à votre Board dans l'onglet Admin pour retrouver vos instances et recevoir ses notifications.`,
+    linkBoard: "Relier Kosmy à mon Board →",
+  },
+
+  /** Applis ajoutées depuis un dépôt GitHub, hors du catalogue. */
+  external: {
+    repo: {
+      empty: "Collez l'adresse du dépôt GitHub.",
+      notGithub: "Kosmy ne lit que les dépôts hébergés sur github.com.",
+      incomplete: "Adresse incomplète : il faut le propriétaire et le dépôt, comme github.com/proprio/depot.",
+    },
+    notFound: "Dépôt introuvable. Vérifiez l'adresse : un dépôt privé n'est pas visible depuis Kosmy.",
+    noRelease: "Ce dépôt n'a publié aucune release : il n'y a rien à installer.",
+    noApkInRelease: (tag: string) => `La dernière release (${tag}) ne contient aucun fichier APK. Kosmy n'installe que des APK Android.`,
+    inCatalog: (name: string) => `${name} est déjà dans le catalogue de Kosmy : installez-la depuis sa fiche ou depuis « Mes applis ».`,
+    isKosmyRepo: "C'est le dépôt de Kosmy : ses mises à jour se font déjà dans « Mes applis ».",
+    duplicate: "Ce dépôt est déjà dans vos applis.",
+    saveFailed: "Impossible d'enregistrer cette appli sur le téléphone.",
+    addKicker: "Hors catalogue",
+    addTitle: "Une appli *depuis GitHub*",
+    addText:
+      "Collez l'adresse d'un dépôt qui publie un APK dans ses releases. Kosmy l'installera, puis vous préviendra à chaque nouvelle version, comme pour les applis du catalogue.",
+    repoLabel: "Adresse du dépôt",
+    repoPlaceholder: "https://github.com/proprio/depot",
+    searching: "Recherche des releases…",
+    check: "Vérifier le dépôt",
+    latestRelease: (tag: string) => `Dernière release · ${tag}`,
+    nameLabel: "Nom affiché",
+    fileLabel: "Fichier à installer",
+    fileHint: "La release contient plusieurs APK. Kosmy reprendra le même aux prochaines versions.",
+    deviceFile: "Fichier pour cet appareil",
+    warning:
+      "Kosmy ne vérifie pas le contenu de ces applis : n'ajoutez que des dépôts en qui vous avez confiance. Android vous demandera de confirmer la première installation, et refusera toute mise à jour qui ne vient pas du même auteur.",
+    adding: "Ajout…",
+    add: "Ajouter à mes applis →",
+    kicker: "Ajoutée depuis GitHub",
+    removeTitle: (name: string) => `Retirer ${name} ?`,
+    removeTextInstalled:
+      "Kosmy ne suivra plus ses mises à jour. L'appli reste installée sur le téléphone : vous pouvez aussi la désinstaller.",
+    removeText: "Kosmy ne suivra plus ce dépôt.",
+    uninstallToo: "Désinstaller aussi",
+    remove: "Retirer",
+    firstInstallHint: "Si l'appli est déjà sur le téléphone, installez-la une fois depuis Kosmy : il suivra ensuite ses mises à jour.",
+    removeFromApps: "Retirer de mes applis",
+    removeHint: "Kosmy ne suivra plus ce dépôt",
   },
 
   admin: {
@@ -424,6 +475,8 @@ export const en: Strings = {
     available: "To install",
     noKosmyRelease: "No Kosmy release has been published on GitHub yet.",
     kosmyUnknown: "Kosmy's version can't be checked right now.",
+    addExternal: "Add an app from GitHub",
+    addExternalText: "Any repository that publishes an APK in its releases",
     pull: "Pull down to check for updates",
   },
 
@@ -460,8 +513,10 @@ export const en: Strings = {
       failure: "The installation failed.",
       no_apk: "No APK in this release suits your device.",
       not_apk: "The downloaded file isn't a valid APK.",
+      is_kosmy: "This APK installs Kosmy itself: Kosmy is updated in “My apps”.",
     },
     wrongPackage: (got, expected) => `This file installs “${got}” instead of “${expected}”.`,
+    alreadyListed: (name) => `This APK installs “${name}”, which is already in Kosmy. Install it from its row.`,
   },
 
   permission: {
@@ -504,6 +559,50 @@ export const en: Strings = {
     adminText: (name) => `Manage your ${name} instance from Kosmy: all it takes is its address.`,
     addInstance: "Add my instance →",
     source: "Source code",
+    selfText: (name) =>
+      `The Android app for ${name} is Kosmy: the one in your hands. Link it to your Board in the Admin tab to find your instances and receive its notifications.`,
+    linkBoard: "Link Kosmy to my Board →",
+  },
+
+  external: {
+    repo: {
+      empty: "Paste the address of the GitHub repository.",
+      notGithub: "Kosmy only reads repositories hosted on github.com.",
+      incomplete: "Incomplete address: it needs the owner and the repository, like github.com/owner/repo.",
+    },
+    notFound: "Repository not found. Check the address: a private repository isn't visible from Kosmy.",
+    noRelease: "This repository hasn't published any release: there's nothing to install.",
+    noApkInRelease: (tag) => `The latest release (${tag}) contains no APK file. Kosmy only installs Android APKs.`,
+    inCatalog: (name) => `${name} is already in Kosmy's catalogue: install it from its page or from “My apps”.`,
+    isKosmyRepo: "This is Kosmy's own repository: Kosmy is already updated in “My apps”.",
+    duplicate: "This repository is already in your apps.",
+    saveFailed: "This app couldn't be saved on the phone.",
+    addKicker: "Outside the catalogue",
+    addTitle: "An app *from GitHub*",
+    addText:
+      "Paste the address of a repository that publishes an APK in its releases. Kosmy will install it, then let you know about each new version, as it does for the catalogue's apps.",
+    repoLabel: "Repository address",
+    repoPlaceholder: "https://github.com/owner/repo",
+    searching: "Looking up the releases…",
+    check: "Check the repository",
+    latestRelease: (tag) => `Latest release · ${tag}`,
+    nameLabel: "Display name",
+    fileLabel: "File to install",
+    fileHint: "The release contains several APKs. Kosmy will pick the same one for future versions.",
+    deviceFile: "File for this device",
+    warning:
+      "Kosmy doesn't check what these apps contain: only add repositories you trust. Android will ask you to confirm the first installation, and will refuse any update that doesn't come from the same author.",
+    adding: "Adding…",
+    add: "Add to my apps →",
+    kicker: "Added from GitHub",
+    removeTitle: (name) => `Remove ${name}?`,
+    removeTextInstalled: "Kosmy will no longer track its updates. The app stays installed on the phone: you can also uninstall it.",
+    removeText: "Kosmy will no longer track this repository.",
+    uninstallToo: "Uninstall too",
+    remove: "Remove",
+    firstInstallHint: "If the app is already on the phone, install it once from Kosmy: it will then track its updates.",
+    removeFromApps: "Remove from my apps",
+    removeHint: "Kosmy will no longer track this repository",
   },
 
   admin: {

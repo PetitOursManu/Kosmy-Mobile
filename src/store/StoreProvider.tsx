@@ -7,6 +7,7 @@ import Installer, { type InstallStatus, type PackageDetails } from "../../module
 import { useCatalog } from "../catalog/CatalogProvider";
 import type { AndroidRelease } from "../catalog/types";
 import type { Strings } from "../i18n";
+import { externalId, type ExternalApp } from "./external";
 import {
   compareVersions,
   fetchLatestRelease,
@@ -18,18 +19,23 @@ import {
   type ReleaseFailure,
 } from "./github";
 
-/** Une appli installable : une appli du catalogue avec un APK, ou Kosmy elle-même. */
+/**
+ * Une appli installable : une appli du catalogue avec un APK, une appli ajoutée depuis GitHub, ou Kosmy elle-même.
+ * Pour une appli ajoutée depuis GitHub, `android.package` reste vide jusqu'à sa première installation par Kosmy.
+ */
 export interface Installable {
   id: string;
   android: AndroidRelease;
   self?: boolean;
+  external?: ExternalApp;
 }
 
 export type AppState_ = "not_installed" | "update" | "up_to_date" | "unknown";
 
 /**
  * Échec d'une installation : un code, traduit à l'affichage (voir `failureMessage`).
- * « raw » : message d'origine du téléphone ; « wrong_package » : l'APK n'installe pas l'appli attendue.
+ * « raw » : message d'origine du téléphone ; « wrong_package » : l'APK n'installe pas l'appli attendue ;
+ * « already_listed » : il installe une appli que Kosmy suit déjà (son nom est dans `got`).
  */
 export interface InstallFailure {
   code: string;
@@ -67,6 +73,10 @@ interface StoreValue {
   dismissError: (id: string) => void;
   open: (id: string) => void;
   uninstall: (id: string) => void;
+  /** Applis ajoutées depuis GitHub, des plus anciennes aux plus récentes. */
+  externals: ExternalApp[];
+  addExternal: (app: Omit<ExternalApp, "id" | "addedAt">) => Promise<string>;
+  removeExternal: (id: string) => Promise<void>;
   /** Appli en attente de l'autorisation « sources inconnues ». */
   permissionFor: string | null;
   openPermissionSettings: () => void;
@@ -79,11 +89,15 @@ const Ctx = createContext<StoreValue | null>(null);
 const INSTALLED_KEY = "kosmy.installed.v1";
 type InstallRecord = Record<string, { tag: string; versionCode: number }>;
 
+/** Applis ajoutées depuis GitHub. */
+const EXTERNAL_KEY = "kosmy.external.v1";
+
 const RELEASE_TTL = 10 * 60 * 1000;
 
 /** Le message d'un échec d'installation, dans la langue de l'interface. */
 export function failureMessage(f: InstallFailure, t: Strings): string {
   if (f.code === "wrong_package") return t.install.wrongPackage(f.got ?? "?", f.expected ?? "?");
+  if (f.code === "already_listed") return t.install.alreadyListed(f.got ?? "?");
   if (f.code === "raw") return f.detail || t.install.errors.failure;
   const text = t.install.errors[f.code] ?? t.install.errors.failure;
   return f.detail ? `${text}\n${f.detail}` : text;
@@ -109,14 +123,27 @@ function computeState(installed: PackageDetails | null, release: Release | null,
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const { catalog } = useCatalog();
+  const [externals, setExternals] = useState<ExternalApp[]>([]);
+  // Liste à jour pour les fonctions appelées plus tard (saveExternals la met aussi à jour tout de suite).
+  const externalsRef = useRef(externals);
+  useEffect(() => {
+    externalsRef.current = externals;
+  }, [externals]);
 
   const items = useMemo<Installable[]>(() => {
     const list: Installable[] = catalog.apps
       .filter((a) => a.android)
       .map((a) => ({ id: a.id, android: a.android! }));
+    for (const e of externals) {
+      list.push({
+        id: e.id,
+        external: e,
+        android: { name: e.name, package: e.package ?? "", repo: `${e.owner}/${e.repo}`, assetPattern: e.assetPattern },
+      });
+    }
     list.push({ id: "kosmy", self: true, android: { name: "Kosmy", package: catalog.kosmy.package, repo: catalog.kosmy.repo } });
     return list;
-  }, [catalog]);
+  }, [catalog, externals]);
 
   const abis = useMemo(() => Installer.getSupportedAbis(), []);
   const [installed, setInstalled] = useState<Record<string, PackageDetails | null>>({});
@@ -140,8 +167,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setTask = useCallback((id: string, task: Task | null) => setTasks((t) => ({ ...t, [id]: task })), []);
 
   const readInstalled = useCallback(() => {
-    setInstalled(Installer.getPackagesInfo(itemsRef.current.map((i) => i.android.package)));
+    setInstalled(Installer.getPackagesInfo(itemsRef.current.map((i) => i.android.package).filter(Boolean)));
   }, []);
+
+  const saveExternals = useCallback(async (next: ExternalApp[]) => {
+    externalsRef.current = next;
+    setExternals(next);
+    await AsyncStorage.setItem(EXTERNAL_KEY, JSON.stringify(next));
+  }, []);
+
+  const addExternal = useCallback(
+    async (input: Omit<ExternalApp, "id" | "addedAt">) => {
+      const id = externalId(input.owner, input.repo);
+      const rest = externalsRef.current.filter((e) => e.id !== id);
+      await saveExternals([...rest, { ...input, id, addedAt: Date.now() }]);
+      return id;
+    },
+    [saveExternals],
+  );
+
+  const removeExternal = useCallback(
+    async (id: string) => {
+      downloads.current[id]?.cancel();
+      setTasks((t) => ({ ...t, [id]: null }));
+      await saveExternals(externalsRef.current.filter((e) => e.id !== id));
+    },
+    [saveExternals],
+  );
 
   const refresh = useCallback(
     async (force = false) => {
@@ -171,6 +223,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(INSTALLED_KEY)
       .then((s) => s && setRecords(JSON.parse(s)))
+      .catch(() => {});
+    AsyncStorage.getItem(EXTERNAL_KEY)
+      .then((s) => {
+        const list = s ? (JSON.parse(s) as ExternalApp[]) : [];
+        if (Array.isArray(list)) setExternals(list.filter((e) => e?.id && e.owner && e.repo && e.name));
+      })
       .catch(() => {});
   }, []);
   // Nouvelle vérification seulement si la liste des dépôts change (pas à chaque relecture du catalogue).
@@ -261,17 +319,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           setTask(id, { phase: "error", failure: { code: "not_apk" } });
           return;
         }
-        if (archive.packageName !== item.android.package) {
-          setTask(id, { phase: "error", failure: { code: "wrong_package", got: archive.packageName, expected: item.android.package } });
+        let pkg = item.android.package;
+        if (item.external && !pkg) {
+          // Première installation d'une appli ajoutée depuis GitHub : Kosmy découvre son identifiant Android,
+          // puis vérifiera aux mises à jour suivantes que le dépôt installe toujours la même appli.
+          const other = itemsRef.current.find((i) => i.id !== id && i.android.package === archive.packageName);
+          if (other?.self) {
+            setTask(id, { phase: "error", failure: { code: "is_kosmy" } });
+            return;
+          }
+          if (other) {
+            setTask(id, { phase: "error", failure: { code: "already_listed", got: other.android.name } });
+            return;
+          }
+          pkg = archive.packageName;
+          await saveExternals(externalsRef.current.map((e) => (e.id === id ? { ...e, package: pkg } : e)));
+        }
+        if (archive.packageName !== pkg) {
+          setTask(id, { phase: "error", failure: { code: "wrong_package", got: archive.packageName, expected: pkg } });
           return;
         }
 
-        const next = { ...records, [item.android.package]: { tag: release.tag, versionCode: archive.versionCode } };
+        const next = { ...records, [pkg]: { tag: release.tag, versionCode: archive.versionCode } };
         setRecords(next);
         AsyncStorage.setItem(INSTALLED_KEY, JSON.stringify(next)).catch(() => {});
 
         setTask(id, { phase: "installing" });
-        const sessionId = await Installer.install(file.uri, item.android.package);
+        const sessionId = await Installer.install(file.uri, pkg);
         sessions.current[sessionId] = id;
         // Mise à jour de Kosmy sans confirmation (Android 12+, Kosmy déjà installée par elle-même) :
         // Kosmy passe en arrière-plan pendant qu'Android la remplace.
@@ -287,7 +361,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         else setTask(id, { phase: "error", failure: msg ? { code: "raw", detail: msg } : { code: "failure" } });
       }
     },
-    [abis, records, releases, setTask],
+    [abis, records, releases, saveExternals, setTask],
   );
 
   const cancel = useCallback(
@@ -347,7 +421,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const statuses = useMemo(() => {
     const out: Record<string, AppStatus> = {};
     for (const item of items) {
-      const inst = installed[item.android.package] ?? null;
+      const inst = item.android.package ? (installed[item.android.package] ?? null) : null;
       const release = releases[item.id] ?? null;
       out[item.id] = {
         item,
@@ -373,17 +447,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       dismissError: (id) => setTask(id, null),
       open: (id) => {
         const s = statuses[id];
-        if (s) Installer.openApp(s.item.android.package);
+        if (s?.item.android.package) Installer.openApp(s.item.android.package);
       },
       uninstall: (id) => {
         const s = statuses[id];
-        if (s) Installer.uninstall(s.item.android.package);
+        if (s?.item.android.package) Installer.uninstall(s.item.android.package);
       },
+      externals,
+      addExternal,
+      removeExternal,
       permissionFor,
       openPermissionSettings: () => Installer.openUnknownSourcesSettings(),
       closePermission: () => setPermissionFor(null),
     }),
-    [cancel, install, loadingReleases, permissionFor, refresh, setTask, statuses],
+    [addExternal, cancel, externals, install, loadingReleases, permissionFor, refresh, removeExternal, setTask, statuses],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

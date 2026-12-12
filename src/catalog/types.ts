@@ -62,7 +62,8 @@ export interface Catalog {
   schema: number;
   updated: string;
   github: string;
-  kosmy: { repo: string; package: string };
+  /** Kosmy elle-même. `app` : la fiche du catalogue dont Kosmy est la version Android (Kosmy Board). */
+  kosmy: { repo: string; package: string; app?: string };
   themes: Theme[];
   apps: CatalogApp[];
 }
