@@ -24,6 +24,7 @@ const BUNDLED_LOGOS: Record<string, number> = {
   "logos/torry.png": require("../../catalog/logos/torry.png"),
   "logos/kosmyboard.png": require("../../catalog/logos/kosmyboard.png"),
   "logos/threadlines.png": require("../../catalog/logos/threadlines.png"),
+  "logos/tossy.png": require("../../catalog/logos/tossy.png"),
 };
 
 /**
@@ -55,9 +56,11 @@ export function sanitize(raw: unknown): Catalog | null {
   if (!raw || typeof raw !== "object") return null;
   const c = raw as Partial<Catalog>;
   if (c.schema !== 1 || !Array.isArray(c.themes) || !Array.isArray(c.apps)) return null;
-  const themes = c.themes.filter(
-    (t) => isStr(t?.id) && isStr(t?.name?.fr) && typeof t?.orbit?.radius === "number" && typeof t?.orbit?.duration === "number",
-  );
+  // Un texte sans version anglaise s'affiche en français, plutôt que de laisser un vide.
+  const both = (v: { fr: string; en?: unknown }) => ({ fr: v.fr, en: isStr(v.en) ? v.en : v.fr });
+  const themes = c.themes
+    .filter((t) => isStr(t?.id) && isStr(t?.name?.fr) && typeof t?.orbit?.radius === "number" && typeof t?.orbit?.duration === "number")
+    .map((t) => ({ ...t, name: both(t.name) }));
   const ids = new Set(themes.map((t) => t.id));
   const apps = c.apps.filter(
     (a) =>
@@ -83,7 +86,12 @@ export function sanitize(raw: unknown): Catalog | null {
     const s = Array.isArray(v)
       ? (v as Screenshot[]).filter((x) => isStr(x?.src) && x.w > 0 && x.h > 0 && (!x.caption || isStr(x.caption.fr)))
       : [];
-    return s.length ? s : undefined;
+    return s.length ? s.map((x) => (x.caption ? { ...x, caption: both(x.caption) } : x)) : undefined;
+  };
+  const validText = (v: CatalogApp["text"]) => {
+    const one = (x: { line: string; more?: unknown }) => ({ line: x.line, more: isStr(x.more) ? x.more : "" });
+    const french = one(v.fr);
+    return { fr: french, en: isStr(v.en?.line) ? one(v.en) : french };
   };
   return {
     schema: 1,
@@ -97,6 +105,7 @@ export function sanitize(raw: unknown): Catalog | null {
     apps: apps.map((a) => ({
       ...a,
       ink: a.ink || "#0d0c0a",
+      text: validText(a.text),
       platforms: Array.isArray(a.platforms) ? a.platforms : [],
       admin: validAdmin(pick(a, "admin", legacy.admin)),
       languages: validLanguages(pick(a, "languages", legacy.languages)),

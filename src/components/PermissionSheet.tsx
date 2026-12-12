@@ -3,27 +3,23 @@ import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useCatalog } from "../catalog/CatalogProvider";
+import { useT } from "../i18n";
 import { useStore } from "../store/StoreProvider";
 import { colors, ease, gutter } from "../theme";
-import { Body, Em, Mono, Serif } from "./Typo";
-
-const STEPS = [
-  "Touchez « Ouvrir les réglages ».",
-  "Activez « Autoriser cette source ».",
-  "Revenez dans Kosmy : l'installation reprend toute seule.",
-];
+import { Body, emphasize, Mono, Serif } from "./Typo";
 
 /** Explique l'autorisation « Installer des applis inconnues » avant d'envoyer dans les réglages. */
 export function PermissionSheet() {
   const { permissionFor, openPermissionSettings, closePermission, statuses } = useStore();
   const { appById } = useCatalog();
   const insets = useSafeAreaInsets();
+  const t = useT();
   const name = permissionFor ? (statuses[permissionFor]?.item.android.name ?? appById[permissionFor]?.name) : "";
 
   return (
     <Modal visible={!!permissionFor} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={closePermission}>
       <Animated.View entering={FadeIn.duration(250)} exiting={FadeOut.duration(200)} style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={closePermission} accessibilityLabel="Fermer" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={closePermission} accessibilityLabel={t.common.close} />
       </Animated.View>
       <View style={styles.wrap} pointerEvents="box-none">
         <Animated.View
@@ -31,16 +27,13 @@ export function PermissionSheet() {
           style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
         >
           <View style={styles.grip} />
-          <Mono color={colors.signal}>Une seule fois</Mono>
+          <Mono color={colors.signal}>{t.permission.kicker}</Mono>
           <Serif size={40} style={{ marginTop: 12 }}>
-            Autoriser Kosmy <Em>à installer.</Em>
+            {emphasize(t.permission.title)}
           </Serif>
-          <Body style={{ marginTop: 14 }}>
-            Pour installer {name} en dehors du Play Store, Android demande d'autoriser Kosmy comme source d'applications. Vous pourrez
-            retirer cette autorisation quand vous voudrez.
-          </Body>
+          <Body style={{ marginTop: 14 }}>{t.permission.text(name ?? "")}</Body>
           <View style={styles.steps}>
-            {STEPS.map((s, i) => (
+            {t.permission.steps.map((s, i) => (
               <View key={i} style={styles.step}>
                 <Mono color={colors.paper} style={styles.num}>
                   {String(i + 1).padStart(2, "0")}
@@ -53,12 +46,12 @@ export function PermissionSheet() {
           </View>
           <Pressable onPress={openPermissionSettings} style={styles.cta} accessibilityRole="button">
             <Body weight="semi" color={colors.bg} size={15}>
-              Ouvrir les réglages →
+              {t.permission.openSettings}
             </Body>
           </Pressable>
           <Pressable onPress={closePermission} style={styles.later} accessibilityRole="button">
             <Body weight="medium" color={colors.mute} size={15}>
-              Plus tard
+              {t.permission.later}
             </Body>
           </Pressable>
         </Animated.View>

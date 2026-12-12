@@ -1,5 +1,6 @@
 import { GITHUB_API } from "../config";
-import { fetchLatestRelease, pickApk, type Release, type ReleaseAsset } from "./github";
+import type { Strings } from "../i18n";
+import { fetchLatestRelease, pickApk, ReleaseError, releaseMessage, type Release, type ReleaseAsset, type ReleaseFailure } from "./github";
 
 /**
  * Appli Android ajoutée à la main depuis un dépôt GitHub, en dehors du catalogue.
@@ -27,21 +28,24 @@ export const repoUrl = (e: Pick<ExternalApp, "owner" | "repo">) => `https://gith
 
 const NAME = /^[A-Za-z0-9_.-]+$/;
 
+/** Pourquoi une adresse de dépôt n'est pas lisible : le texte est dans `t.external.repo`. */
+export type RepoError = keyof Strings["external"]["repo"];
+
 /**
  * Lit l'adresse d'un dépôt, telle qu'on la copie depuis GitHub :
  * « https://github.com/proprio/depot », « github.com/proprio/depot/releases », « proprio/depot »…
  */
-export function parseRepo(input: string): { owner: string; repo: string } | { error: string } {
+export function parseRepo(input: string): { owner: string; repo: string } | { error: RepoError } {
   const raw = input.trim();
-  if (!raw) return { error: "Collez l'adresse du dépôt GitHub." };
+  if (!raw) return { error: "empty" };
   let path = raw;
   const url = raw.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/(.+)$/i);
   if (url) path = url[1];
-  else if (/^(https?:\/\/|[\w-]+\.[\w.-]+\/)/i.test(raw)) return { error: "Kosmy ne lit que les dépôts hébergés sur github.com." };
+  else if (/^(https?:\/\/|[\w-]+\.[\w.-]+\/)/i.test(raw)) return { error: "notGithub" };
   const [owner, repo] = path.split(/[/?#]/).filter(Boolean);
   const clean = repo?.replace(/\.git$/i, "");
   if (!owner || !clean || !NAME.test(owner) || !NAME.test(clean)) {
-    return { error: "Adresse incomplète : il faut le propriétaire et le dépôt, comme github.com/proprio/depot." };
+    return { error: "incomplete" };
   }
   return { owner, repo: clean };
 }
@@ -86,6 +90,26 @@ export interface RepoCheck {
   choices: ReleaseAsset[];
 }
 
+/** Pourquoi un dépôt ne peut pas être ajouté. Le texte est choisi à l'affichage (`repoCheckMessage`). */
+export type RepoCheckFailure =
+  | { code: "notFound" | "noRelease" }
+  | { code: "noApk"; tag: string }
+  | { code: "release"; failure: ReleaseFailure };
+
+export class RepoCheckError extends Error {
+  constructor(public failure: RepoCheckFailure) {
+    super(failure.code);
+  }
+}
+
+/** Le message d'un échec de `checkRepo`, dans la langue de l'interface. */
+export function repoCheckMessage(e: unknown, t: Strings): string {
+  const f: RepoCheckFailure = e instanceof RepoCheckError ? e.failure : { code: "release", failure: { code: "offline" } };
+  if (f.code === "release") return releaseMessage(f.failure, t);
+  if (f.code === "noApk") return t.external.noApkInRelease(f.tag);
+  return t.external[f.code];
+}
+
 /** Vérifie qu'un dépôt existe et que sa dernière release contient un APK installable. */
 export async function checkRepo(owner: string, repo: string, abis: string[]): Promise<RepoCheck> {
   let name = repo;
@@ -95,8 +119,8 @@ export async function checkRepo(owner: string, repo: string, abis: string[]): Pr
     const res = await fetch(`${GITHUB_API}/repos/${owner}/${repo}`, {
       headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
     });
-    if (res.status === 404) throw new Error("Dépôt introuvable. Vérifiez l'adresse : un dépôt privé n'est pas visible depuis Kosmy.");
-    if (res.status === 403 || res.status === 429) throw new Error("Limite de l'API GitHub atteinte, réessayez dans un moment");
+    if (res.status === 404) throw new RepoCheckError({ code: "notFound" });
+    if (res.status === 403 || res.status === 429) throw new RepoCheckError({ code: "release", failure: { code: "rate" } });
     if (res.ok) {
       const j = await res.json();
       name = String(j.name || repo);
@@ -104,7 +128,7 @@ export async function checkRepo(owner: string, repo: string, abis: string[]): Pr
       description = typeof j.description === "string" && j.description.trim() ? j.description.trim() : undefined;
     }
   } catch (e) {
-    if (e instanceof TypeError) throw new Error("Pas de connexion à GitHub");
+    if (e instanceof TypeError) throw new RepoCheckError({ code: "release", failure: { code: "offline" } });
     throw e;
   }
 
@@ -112,12 +136,12 @@ export async function checkRepo(owner: string, repo: string, abis: string[]): Pr
   try {
     release = await fetchLatestRelease(realOwner, name);
   } catch (e) {
-    const msg = (e as Error).message;
-    throw new Error(msg === "Aucune release publiée" ? "Ce dépôt n'a publié aucune release : il n'y a rien à installer." : msg);
+    const failure: ReleaseFailure = e instanceof ReleaseError ? e.failure : { code: "offline" };
+    throw new RepoCheckError(failure.code === "none" ? { code: "noRelease" } : { code: "release", failure });
   }
   const apks = release.assets.filter((a) => /\.apk$/i.test(a.name));
   if (!apks.length) {
-    throw new Error(`La dernière release (${release.tag}) ne contient aucun fichier APK. Kosmy n'installe que des APK Android.`);
+    throw new RepoCheckError({ code: "noApk", tag: release.tag });
   }
   const asset = pickApk(release.assets, abis);
   const choices = ambiguousApks(release.assets);

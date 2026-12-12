@@ -10,29 +10,24 @@ import { useAdmin } from "../admin/AdminProvider";
 import { BoardLogo } from "../admin/BoardLogo";
 import { SpaceLogo } from "../admin/SpaceLogo";
 import { StatusScrim } from "../components/Decor";
-import { Body, Em, Mono, Serif } from "../components/Typo";
+import { Body, emphasize, Mono, Serif } from "../components/Typo";
+import { ago, useT } from "../i18n";
 import { fetchNotifications, markRead, type BoardNotification } from "../notifications/board-notifications";
 import { useBoardNotifications } from "../notifications/NotificationsProvider";
 import { colors, ease, gutter } from "../theme";
 
 const fade = (d: number) => FadeInDown.duration(700).delay(d).easing(ease);
 
-function ago(ts: number) {
-  const min = Math.round((Date.now() - ts) / 60_000);
-  if (min < 1) return "à l'instant";
-  if (min < 60) return `il y a ${min} min`;
-  const h = Math.round(min / 60);
-  return h < 24 ? `il y a ${h} h` : `il y a ${Math.round(h / 24)} j`;
-}
-
 /** Notifications envoyées par les applis reliées à Kosmy Board (Soundy…), les mêmes que la cloche du Board. */
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const admin = useAdmin();
   const notif = useBoardNotifications();
+  const t = useT();
   const [list, setList] = useState<BoardNotification[] | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // La cause de l'erreur : son texte est choisi à l'affichage.
+  const [error, setError] = useState<"notLinked" | "boardError" | null>(null);
 
   const { setUnread } = notif;
   // Lecture de la liste ; les mises à jour de l'état se font dans les rappels de la promesse.
@@ -41,7 +36,7 @@ export default function NotificationsScreen() {
       fetchNotifications()
         .then((r) => {
           if (!r) {
-            setError("Connectez d'abord Kosmy à votre Kosmy Board (onglet Admin).");
+            setError("notLinked");
             setList([]);
             return;
           }
@@ -49,7 +44,7 @@ export default function NotificationsScreen() {
           setUnread(r.unread);
           setError(null);
         })
-        .catch(() => setError("Le Board n'a pas pu répondre. Tirez vers le bas pour réessayer."))
+        .catch(() => setError("boardError"))
         .finally(() => setLoading(false)),
     [setUnread],
   );
@@ -100,7 +95,7 @@ export default function NotificationsScreen() {
         }
       >
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/admin"))} hitSlop={10} accessibilityRole="button">
-          <Mono color={colors.paper}>← Retour</Mono>
+          <Mono color={colors.paper}>{t.common.back}</Mono>
         </Pressable>
 
         <Animated.View entering={fade(0)} style={{ marginTop: 26 }}>
@@ -109,22 +104,20 @@ export default function NotificationsScreen() {
             <Mono>Kosmy Board</Mono>
           </View>
           <Serif size={52} accessibilityRole="header">
-            Vos <Em color={colors.signal}>notifications</Em>
+            {emphasize(t.notif.title, colors.signal)}
           </Serif>
-          <Body style={{ marginTop: 14 }}>
-            Ce que vos applis reliées au Board vous signalent, comme une nouvelle demande dans Soundy. Les mêmes que la cloche du Board.
-          </Body>
+          <Body style={{ marginTop: 14 }}>{t.notif.text}</Body>
         </Animated.View>
 
         {notif.permission !== "granted" && (
           <Animated.View entering={fade(80)} style={styles.notice}>
-            <Mono color={colors.paper}>Notifications désactivées</Mono>
+            <Mono color={colors.paper}>{t.notif.offTitle}</Mono>
             <Body size={14} style={{ marginTop: 6 }}>
-              Autorisez Kosmy à afficher des notifications pour être prévenu sans ouvrir l'appli.
+              {t.notif.offText}
             </Body>
             <Pressable onPress={notif.enable} style={({ pressed }) => [styles.outline, pressed && { opacity: 0.7 }]} accessibilityRole="button">
               <Body weight="semi" size={14} color={colors.paper}>
-                {notif.permission === "denied" ? "Ouvrir les réglages →" : "Autoriser →"}
+                {notif.permission === "denied" ? t.notif.openSettings : t.notif.allow}
               </Body>
             </Pressable>
           </Animated.View>
@@ -137,21 +130,21 @@ export default function NotificationsScreen() {
             style={{ marginTop: 26, alignSelf: "flex-start" }}
             accessibilityRole="button"
           >
-            <Mono color={colors.signal}>Tout marquer comme lu</Mono>
+            <Mono color={colors.signal}>{t.notif.markAll}</Mono>
           </Pressable>
         )}
 
         {error && (
           <Body size={14} color={colors.danger} style={{ marginTop: 20 }}>
-            {error}
+            {t.notif[error]}
           </Body>
         )}
 
         {list && list.length === 0 && !error && (
           <Animated.View entering={fade(120)} style={styles.empty}>
-            <Mono color={colors.paper}>Aucune notification</Mono>
+            <Mono color={colors.paper}>{t.notif.emptyTitle}</Mono>
             <Body size={14} style={{ marginTop: 6 }}>
-              Elles arrivent ici quand une appli reliée à votre Board vous en envoie.
+              {t.notif.emptyText}
             </Body>
           </Animated.View>
         )}
@@ -164,14 +157,14 @@ export default function NotificationsScreen() {
                 onPress={() => open(n)}
                 style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
                 accessibilityRole="button"
-                accessibilityLabel={`${n.read ? "" : "Non lue. "}${n.app.name} : ${n.title}`}
+                accessibilityLabel={t.notif.rowLabel(n.read, n.app.name, n.title)}
               >
                 <SpaceLogo space={{ appId: n.app.appId, name: n.app.name }} size={44} />
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                     {!n.read && <View style={styles.dot} />}
                     <Mono size={10} numberOfLines={1}>
-                      {n.app.name} · {ago(n.createdAt)}
+                      {n.app.name} · {ago(n.createdAt, t)}
                     </Mono>
                   </View>
                   <Body size={16} weight={n.read ? undefined : "semi"} color={n.read ? colors.text2 : colors.paper} style={{ marginTop: 4 }}>

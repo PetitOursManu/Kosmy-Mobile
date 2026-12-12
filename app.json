@@ -53,7 +53,15 @@
           "defaultChannel": "kosmy-board"
         }
       ],
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "android": ["fr", "en"]
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

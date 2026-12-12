@@ -21,9 +21,9 @@ import { AppLogo } from "../../components/AppLogo";
 import { versionLine } from "../../components/InstallRow";
 import { ReleaseNotes } from "../../components/ReleaseNotes";
 import { Screenshots } from "../../components/Screenshots";
-import { Body, Em, Mono, Serif } from "../../components/Typo";
-import { formatSize } from "../../store/github";
-import { useStore } from "../../store/StoreProvider";
+import { Body, Em, emphasize, Mono, Serif } from "../../components/Typo";
+import { formatDate, formatSize, useI18n } from "../../i18n";
+import { failureMessage, useStore } from "../../store/StoreProvider";
 import { colors, ease, gutter } from "../../theme";
 
 const fade = (d: number) => FadeInDown.duration(700).delay(d).easing(ease);
@@ -36,18 +36,11 @@ const features = (more: string) =>
     .filter(Boolean)
     .map((f) => f[0].toUpperCase() + f.slice(1));
 
-const languagesLine = (langs: string[]) => `Disponible en plusieurs langues (${langs.map((l) => l.toUpperCase()).join(", ")})`;
-
 /** Couleur claire : la barre d'état passe en texte sombre. */
 const isLight = (hex: string) => {
   const n = parseInt(hex.replace("#", "").slice(0, 6), 16);
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
   return 0.299 * r + 0.587 * g + 0.114 * b > 150;
-};
-
-const date = (iso: string) => {
-  const d = new Date(iso);
-  return isNaN(d.getTime()) ? "" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 };
 
 function Row({ k, v }: { k: string; v: string }) {
@@ -66,6 +59,7 @@ export default function AppDetail() {
   const insets = useSafeAreaInsets();
   const { appById, themeById, catalog } = useCatalog();
   const store = useStore();
+  const { lang, t } = useI18n();
   const app = appById[id];
   const adminCtx = useAdmin();
   const mine = adminCtx.spaces.filter((sp) => sp.appId === id);
@@ -88,9 +82,9 @@ export default function AppDetail() {
   if (!app) {
     return (
       <View style={[styles.center, { paddingTop: insets.top }]}>
-        <Serif size={40}>Appli introuvable</Serif>
+        <Serif size={40}>{t.app.notFound}</Serif>
         <Pressable onPress={() => router.back()} style={{ marginTop: 20 }}>
-          <Mono color={colors.paper}>← Retour</Mono>
+          <Mono color={colors.paper}>{t.common.back}</Mono>
         </Pressable>
       </View>
     );
@@ -100,6 +94,11 @@ export default function AppDetail() {
   // Kosmy Board : sa version Android, c'est Kosmy elle-même.
   const self = catalog.kosmy.app === app.id && !app.android ? store.statuses.kosmy : undefined;
   const theme = themeById[app.theme];
+  const text = app.text[lang];
+  const points = [
+    ...features(text.more),
+    ...(app.languages ? [t.app.languages(app.languages.map((l) => l.toUpperCase()).join(", "))] : []),
+  ];
   const repoUrl = `${catalog.github.replace(/\/+$/, "")}/${app.repo}`;
   const apkRepoUrl = app.android ? `${catalog.github.replace(/\/+$/, "")}/${app.android.repo}/releases` : null;
 
@@ -117,14 +116,14 @@ export default function AppDetail() {
       {/* Bandeau à la couleur de l'appli */}
       <View style={[styles.hero, { paddingTop: insets.top + 12 }]}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: app.color, transformOrigin: "bottom" }, band]} />
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Retour" style={styles.back}>
+        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t.common.backLabel} style={styles.back}>
           <Mono color={app.ink} size={11}>
-            ← Retour
+            {t.common.back}
           </Mono>
         </Pressable>
         <Animated.View entering={fade(150)}>
           <Mono color={app.ink} style={{ opacity: 0.75 }}>
-            {app.n} — {theme?.name.fr}
+            {app.n} — {theme?.name[lang]}
           </Mono>
         </Animated.View>
         <View style={styles.heroMain}>
@@ -139,14 +138,14 @@ export default function AppDetail() {
         </View>
         <Animated.View entering={fade(320)}>
           <Serif size={30} color={app.ink} style={{ marginTop: 18, lineHeight: 32 }}>
-            <Em>{app.text.fr.line}</Em>
+            <Em>{text.line}</Em>
           </Serif>
         </Animated.View>
       </View>
 
       <View style={{ paddingHorizontal: gutter }}>
         <Animated.View entering={fade(380)} style={{ marginTop: 28 }}>
-          {[...features(app.text.fr.more), ...(app.languages ? [languagesLine(app.languages)] : [])].map((f) => (
+          {points.map((f) => (
             <View key={f} style={styles.feature}>
               <View style={styles.featureDot} />
               <Body size={16} style={{ flex: 1, lineHeight: 24 }}>
@@ -159,7 +158,7 @@ export default function AppDetail() {
 
       {app.screenshots ? (
         <Animated.View entering={fade(420)} style={{ marginTop: 30 }}>
-          <Mono style={{ marginBottom: 12, paddingHorizontal: gutter }}>Aperçu</Mono>
+          <Mono style={{ marginBottom: 12, paddingHorizontal: gutter }}>{t.app.preview}</Mono>
           <Screenshots shots={app.screenshots} name={app.name} />
         </Animated.View>
       ) : null}
@@ -167,12 +166,12 @@ export default function AppDetail() {
       <View style={{ paddingHorizontal: gutter }}>
 
         <Animated.View entering={fade(440)} style={{ marginTop: 30 }}>
-          <Mono style={{ marginBottom: 12 }}>Plateformes</Mono>
+          <Mono style={{ marginBottom: 12 }}>{t.app.platforms}</Mono>
           <View style={styles.tags}>
             {app.platforms.map((p) => (
               <View key={p} style={styles.tag}>
                 <Mono size={11} color={colors.paper}>
-                  {p}
+                  {t.platforms[p] ?? p}
                 </Mono>
               </View>
             ))}
@@ -188,35 +187,35 @@ export default function AppDetail() {
             <>
               <Serif size={36}>
                 {app.android.name}
-                {s.state === "update" ? <Em color={colors.signal}> · nouvelle version</Em> : null}
+                {s.state === "update" ? <Em color={colors.signal}>{t.app.newVersion}</Em> : null}
               </Serif>
               <Mono size={10} style={{ marginTop: 8 }} color={s.state === "update" && !s.task ? colors.signal : colors.mute}>
-                {versionLine(s)}
+                {versionLine(s, t)}
               </Mono>
               <View style={{ marginTop: 20 }}>
                 <ActionButton status={s} wide />
               </View>
               {s.task?.phase === "downloading" && (
                 <Body size={13} color={colors.mute} style={{ marginTop: 10, textAlign: "center" }}>
-                  Touchez le bouton pour annuler le téléchargement.
+                  {t.app.cancelDownloadHint}
                 </Body>
               )}
               {s.task?.phase === "waiting_user" && (
                 <Pressable onPress={() => store.cancel(app.id)} style={{ marginTop: 12, alignSelf: "center" }}>
                   <Body size={14} weight="medium" color={colors.mute}>
-                    Annuler l'installation
+                    {t.app.cancelInstall}
                   </Body>
                 </Pressable>
               )}
               {s.task?.phase === "error" && (
                 <View style={styles.error}>
                   <Body size={14} color={colors.paper}>
-                    {s.task.message}
+                    {failureMessage(s.task.failure, t)}
                   </Body>
                   {s.task.status === "conflict" && (
                     <Pressable onPress={() => store.uninstall(app.id)} style={{ marginTop: 10 }}>
                       <Body size={14} weight="semi" color={colors.signal}>
-                        Désinstaller la version actuelle →
+                        {t.app.uninstallCurrent}
                       </Body>
                     </Pressable>
                   )}
@@ -225,23 +224,23 @@ export default function AppDetail() {
 
               <View style={{ marginTop: 22 }}>
                 <Row k="Package" v={app.android.package} />
-                {s.installed && <Row k="Installée" v={s.installed.versionName ? `v${s.installed.versionName.replace(/^v/i, "")}` : "Oui"} />}
-                {s.release && <Row k="Dernière version" v={s.release.tag} />}
-                {s.release?.publishedAt ? <Row k="Publiée le" v={date(s.release.publishedAt)} /> : null}
-                {s.asset && <Row k="Fichier" v={`${s.asset.name} · ${formatSize(s.asset.size)}`} />}
-                {s.release && !s.asset && <Row k="Fichier" v="Aucun APK compatible avec cet appareil" />}
+                {s.installed && <Row k={t.app.installed} v={s.installed.versionName ? `v${s.installed.versionName.replace(/^v/i, "")}` : t.app.yes} />}
+                {s.release && <Row k={t.app.latest} v={s.release.tag} />}
+                {s.release?.publishedAt ? <Row k={t.app.published} v={formatDate(s.release.publishedAt, t)} /> : null}
+                {s.asset && <Row k={t.app.file} v={`${s.asset.name} · ${formatSize(s.asset.size, t)}`} />}
+                {s.release && !s.asset && <Row k={t.app.file} v={t.app.noApk} />}
               </View>
 
               {s.release?.notes ? (
                 <View style={{ marginTop: 22 }}>
-                  <Mono style={{ marginBottom: 14 }}>Nouveautés</Mono>
+                  <Mono style={{ marginBottom: 14 }}>{t.app.whatsNew}</Mono>
                   <ReleaseNotes notes={s.release.notes} />
                 </View>
               ) : null}
               {apkRepoUrl && (
                 <Pressable onPress={() => Linking.openURL(apkRepoUrl)} style={{ marginTop: 18 }}>
                   <Body size={14} weight="medium" color={colors.paper}>
-                    Toutes les releases ↗
+                    {t.app.allReleases}
                   </Body>
                 </Pressable>
               )}
@@ -250,15 +249,12 @@ export default function AppDetail() {
             <>
               <Serif size={36}>
                 Kosmy
-                {self.state === "update" ? <Em color={colors.signal}> · nouvelle version</Em> : null}
+                {self.state === "update" ? <Em color={colors.signal}>{t.app.newVersion}</Em> : null}
               </Serif>
               <Mono size={10} style={{ marginTop: 8 }} color={self.state === "update" && !self.task ? colors.signal : colors.mute}>
-                {versionLine(self)}
+                {versionLine(self, t)}
               </Mono>
-              <Body style={{ marginTop: 12 }}>
-                L'appli Android de {app.name}, c'est Kosmy : celle que vous avez entre les mains. Reliez-la à votre Board dans l'onglet
-                Admin pour retrouver vos instances et recevoir ses notifications.
-              </Body>
+              <Body style={{ marginTop: 12 }}>{t.app.selfText(app.name)}</Body>
               {self.state === "update" || self.task ? (
                 <View style={{ marginTop: 20 }}>
                   <ActionButton status={self} wide />
@@ -266,18 +262,14 @@ export default function AppDetail() {
               ) : null}
               <Pressable onPress={() => router.navigate("/admin")} style={{ marginTop: 18 }} accessibilityRole="button">
                 <Body size={15} weight="semi" color={colors.signal}>
-                  Relier Kosmy à mon Board →
+                  {t.app.linkBoard}
                 </Body>
               </Pressable>
             </>
           ) : (
             <>
-              <Serif size={32}>
-                Pas encore <Em>sur Android.</Em>
-              </Serif>
-              <Body style={{ marginTop: 12 }}>
-                Dès qu'une version Android de {app.name} sera publiée, elle apparaîtra ici et s'installera depuis Kosmy.
-              </Body>
+              <Serif size={32}>{emphasize(t.app.notOnAndroid)}</Serif>
+              <Body style={{ marginTop: 12 }}>{t.app.notOnAndroidText(app.name)}</Body>
             </>
           )}
         </Animated.View>
@@ -286,7 +278,7 @@ export default function AppDetail() {
         {app.admin && (
           <Animated.View entering={fade(530)} style={[styles.panel, { marginTop: 14 }]}>
             <Mono color={colors.signal} style={{ marginBottom: 14 }}>
-              Administration
+              {t.app.administration}
             </Mono>
             {mine.length ? (
               mine.map((sp) => (
@@ -300,7 +292,7 @@ export default function AppDetail() {
                 >
                   <View style={{ flex: 1 }}>
                     <Body size={16} weight="medium" color={colors.paper}>
-                      Ouvrir l'admin
+                      {t.app.openAdmin}
                     </Body>
                     <Mono size={10} numberOfLines={1}>
                       {hostOf(sp.base)}
@@ -313,14 +305,14 @@ export default function AppDetail() {
               ))
             ) : (
               <>
-                <Body>Gérez votre instance de {app.name} depuis Kosmy : il suffit de son adresse.</Body>
+                <Body>{t.app.adminText(app.name)}</Body>
                 <Pressable
                   onPress={() => router.push({ pathname: "/espace/edition", params: { app: app.id } })}
                   style={{ marginTop: 14 }}
                   accessibilityRole="button"
                 >
                   <Body size={15} weight="semi" color={colors.signal}>
-                    Ajouter mon instance →
+                    {t.app.addInstance}
                   </Body>
                 </Pressable>
               </>
@@ -332,7 +324,7 @@ export default function AppDetail() {
         <Animated.View entering={fade(560)}>
           <Pressable onPress={() => Linking.openURL(repoUrl)} style={styles.repo} accessibilityRole="link">
             <View style={{ flex: 1 }}>
-              <Mono style={{ marginBottom: 6 }}>Code source</Mono>
+              <Mono style={{ marginBottom: 6 }}>{t.app.source}</Mono>
               <Body size={16} color={colors.paper} weight="medium" numberOfLines={1}>
                 {repoUrl.replace(/^https:\/\//, "")}
               </Body>

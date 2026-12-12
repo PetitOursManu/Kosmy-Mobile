@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useCatalog } from "../catalog/CatalogProvider";
 import type { Screenshot } from "../catalog/types";
+import { useI18n } from "../i18n";
 import { colors, gutter } from "../theme";
 import { Body, Mono } from "./Typo";
 
@@ -14,6 +15,7 @@ const GAP = 12;
 /** Galerie horizontale des captures d'une appli ; un appui ouvre la capture en plein écran. */
 export function Screenshots({ shots, name }: { shots: Screenshot[]; name: string }) {
   const { assetUrl } = useCatalog();
+  const { lang, t } = useI18n();
   const { width } = useWindowDimensions();
   const [viewer, setViewer] = useState<number | null>(null);
 
@@ -39,7 +41,7 @@ export function Screenshots({ shots, name }: { shots: Screenshot[]; name: string
               key={s.src}
               onPress={() => setViewer(i)}
               accessibilityRole="imagebutton"
-              accessibilityLabel={`Capture ${i + 1} sur ${shots.length} de ${name}${s.caption ? ` : ${s.caption.fr}` : ""}`}
+              accessibilityLabel={t.shots.label(i + 1, shots.length, name, s.caption?.[lang])}
               style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }]}
             >
               <Image
@@ -52,7 +54,7 @@ export function Screenshots({ shots, name }: { shots: Screenshot[]; name: string
               />
               {s.caption ? (
                 <Mono size={10} numberOfLines={1} style={{ marginTop: 10, width: widths[i] }}>
-                  {s.caption.fr}
+                  {s.caption[lang]}
                 </Mono>
               ) : null}
             </Pressable>
@@ -66,6 +68,7 @@ export function Screenshots({ shots, name }: { shots: Screenshot[]; name: string
 
 function Viewer({ shots, start, onClose }: { shots: Screenshot[]; start: number | null; onClose: () => void }) {
   const { assetUrl } = useCatalog();
+  const { lang, t } = useI18n();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(0);
@@ -109,7 +112,7 @@ function Viewer({ shots, start, onClose }: { shots: Screenshot[]; start: number 
           <Mono color={colors.paper}>
             {index + 1} / {shots.length}
           </Mono>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Fermer" style={styles.close}>
+          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={t.common.close} style={styles.close}>
             <Mono color={colors.paper} size={14}>
               ✕
             </Mono>
@@ -118,7 +121,7 @@ function Viewer({ shots, start, onClose }: { shots: Screenshot[]; start: number 
         {current?.caption ? (
           <View style={[styles.viewerBottom, { paddingBottom: insets.bottom + 18 }]} pointerEvents="none">
             <Body size={15} color={colors.paper} style={{ textAlign: "center" }}>
-              {current.caption.fr}
+              {current.caption[lang]}
             </Body>
           </View>
         ) : null}

@@ -11,6 +11,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AdminProvider } from "../admin/AdminProvider";
 import { CatalogProvider } from "../catalog/CatalogProvider";
+import { I18nProvider } from "../i18n";
 // Définit la tâche de fond des notifications dès le chargement (Android peut la lancer appli fermée).
 import "../notifications/board-notifications";
 import { NotificationsProvider } from "../notifications/NotificationsProvider";
@@ -40,6 +41,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider style={{ backgroundColor: colors.bg }}>
+      <I18nProvider>
       <CatalogProvider>
         <StoreProvider>
           <AdminProvider>
@@ -66,6 +68,7 @@ export default function RootLayout() {
           </AdminProvider>
         </StoreProvider>
       </CatalogProvider>
+      </I18nProvider>
     </SafeAreaProvider>
   );
 }

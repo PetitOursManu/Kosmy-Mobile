@@ -9,7 +9,8 @@ import { hostOf, isCleartext, normalizeBase, useAdmin } from "../admin/AdminProv
 import { BoardError, boardApi, boardMessage } from "../admin/board";
 import { BoardLogo } from "../admin/BoardLogo";
 import { Field } from "../components/Field";
-import { Body, Em, Mono, Serif } from "../components/Typo";
+import { Body, emphasize, Mono, Serif } from "../components/Typo";
+import { useT } from "../i18n";
 import { colors, ease, gutter } from "../theme";
 
 const fade = (d: number) => FadeInDown.duration(600).delay(d).easing(ease);
@@ -19,6 +20,7 @@ const LOCAL = /^https?:\/\/(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0
 export default function BoardLogin() {
   const insets = useSafeAreaInsets();
   const admin = useAdmin();
+  const t = useT();
   const [address, setAddress] = useState(admin.board?.url ?? "");
   const [email, setEmail] = useState(admin.board?.user.email ?? "");
   const [password, setPassword] = useState("");
@@ -35,7 +37,7 @@ export default function BoardLogin() {
 
   const fail = (e: unknown) => {
     setBusy(false);
-    setError(boardMessage(e));
+    setError(boardMessage(e, t));
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
   };
 
@@ -47,8 +49,8 @@ export default function BoardLogin() {
 
   const signIn = async () => {
     setError(null);
-    if ("error" in n) return setError(n.error);
-    if (!email.trim() || !password) return setError("Indiquez votre e-mail et votre mot de passe du Board.");
+    if ("error" in n) return setError(t.address[n.error]);
+    if (!email.trim() || !password) return setError(t.board.needCredentials);
     setBusy(true);
     try {
       await boardApi.check(n.base);
@@ -68,7 +70,7 @@ export default function BoardLogin() {
   const confirmCode = async () => {
     if (!ticket) return;
     setError(null);
-    if (!code.trim()) return setError("Indiquez le code de votre application d'authentification.");
+    if (!code.trim()) return setError(t.board.needCode);
     setBusy(true);
     try {
       const r = await boardApi.login2fa(ticket.url, ticket.ticket, code.trim());
@@ -90,7 +92,7 @@ export default function BoardLogin() {
         contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40, paddingHorizontal: gutter }}
       >
         <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" style={styles.back}>
-          <Mono color={colors.paper}>← Retour</Mono>
+          <Mono color={colors.paper}>{t.common.back}</Mono>
         </Pressable>
 
         <Animated.View entering={fade(0)}>
@@ -99,27 +101,15 @@ export default function BoardLogin() {
             <Mono>Kosmy Board</Mono>
           </View>
           <Serif size={50} accessibilityRole="header">
-            {ticket ? (
-              <>
-                Votre <Em color={colors.signal}>code</Em>
-              </>
-            ) : (
-              <>
-                Se <Em color={colors.signal}>connecter</Em>
-              </>
-            )}
+            {emphasize(ticket ? t.board.codeTitle : t.board.loginTitle, colors.signal)}
           </Serif>
-          <Body style={{ marginTop: 16 }}>
-            {ticket
-              ? "La double authentification est activée sur ce compte. Saisissez le code de votre application d'authentification, ou un code de secours."
-              : "Vos espaces admin sont alors les mêmes ici et sur votre Board. Vous ne vous connectez qu'une fois : Kosmy garde la connexion, jamais votre mot de passe."}
-          </Body>
+          <Body style={{ marginTop: 16 }}>{ticket ? t.board.codeText : t.board.loginText}</Body>
         </Animated.View>
 
         {ticket ? (
           <Animated.View entering={FadeIn.duration(400)} key="code">
             <Field
-              label="Code"
+              label={t.board.code}
               value={code}
               onChangeText={(v) => {
                 setCode(v);
@@ -137,19 +127,19 @@ export default function BoardLogin() {
               onSubmitEditing={confirmCode}
             />
             <Body size={13} color={colors.mute} style={{ marginTop: 6 }}>
-              Compte {email.trim()} sur {hostOf(ticket.url)}
+              {t.board.account(email.trim(), hostOf(ticket.url))}
             </Body>
           </Animated.View>
         ) : (
           <Animated.View entering={fade(80)} key="login">
             <Field
-              label="Adresse du Board"
+              label={t.board.address}
               value={address}
               onChangeText={(v) => {
                 setAddress(v);
                 setError(null);
               }}
-              placeholder="https://board.mondomaine.fr"
+              placeholder={t.board.addressPlaceholder}
               keyboardType="url"
               autoCapitalize="none"
               autoCorrect={false}
@@ -161,13 +151,13 @@ export default function BoardLogin() {
             />
             <Field
               ref={emailRef}
-              label="E-mail"
+              label={t.board.email}
               value={email}
               onChangeText={(v) => {
                 setEmail(v);
                 setError(null);
               }}
-              placeholder="vous@mondomaine.fr"
+              placeholder={t.board.emailPlaceholder}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -178,7 +168,7 @@ export default function BoardLogin() {
             />
             <Field
               ref={passwordRef}
-              label="Mot de passe"
+              label={t.board.password}
               value={password}
               onChangeText={(v) => {
                 setPassword(v);
@@ -194,7 +184,7 @@ export default function BoardLogin() {
             />
             {url && isCleartext(url) && !LOCAL.test(url) && (
               <Body size={13} color={colors.danger} style={{ marginTop: 14 }}>
-                Adresse non chiffrée (http) : votre mot de passe et la connexion du téléphone circuleraient en clair. Utilisez https.
+                {t.board.cleartext}
               </Body>
             )}
           </Animated.View>
@@ -213,7 +203,7 @@ export default function BoardLogin() {
           accessibilityRole="button"
         >
           <Body weight="semi" size={15} color={colors.bg}>
-            {busy ? "Connexion…" : ticket ? "Valider" : "Se connecter →"}
+            {busy ? t.board.signingIn : ticket ? t.board.confirm : t.board.signIn}
           </Body>
         </Pressable>
 
@@ -228,7 +218,7 @@ export default function BoardLogin() {
               hitSlop={10}
               accessibilityRole="button"
             >
-              <Mono>Recommencer</Mono>
+              <Mono>{t.board.restart}</Mono>
             </Pressable>
           </View>
         )}

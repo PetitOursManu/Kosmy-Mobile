@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { useI18n, type Lang } from "../i18n";
 import { colors } from "../theme";
 import { Body, Mono } from "./Typo";
 
@@ -50,11 +51,35 @@ export function parseNotes(md: string): Block[] {
   return blocks;
 }
 
+const FRENCH = /\b(le|la|les|des|une|est|et|pour|dans|sur|avec|vous|qui|aux|du|ou)\b/gi;
+const ENGLISH = /\b(the|and|is|are|for|with|you|your|of|to|in|this|that|or)\b/gi;
+
+/** Langue d'un texte, d'après ses petits mots courants ; null s'il est trop court ou partagé. */
+function guessLang(s: string): Lang | null {
+  const f = (s.match(FRENCH) ?? []).length + (s.match(/[éèêàùç]/gi) ?? []).length;
+  const e = (s.match(ENGLISH) ?? []).length;
+  if (f + e < 6) return null;
+  return f > e * 1.5 ? "fr" : e > f * 1.5 ? "en" : null;
+}
+
+/**
+ * Notes écrites en deux langues, séparées par un trait (« --- ») : on ne garde que celle de l'interface.
+ * Au moindre doute (pas de trait, une partie dont la langue n'est pas reconnue), tout est affiché.
+ */
+export function notesFor(md: string, lang: Lang): string {
+  const parts = md.replace(/\r/g, "").split(/\n[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\n/);
+  if (parts.length < 2) return md;
+  const langs = parts.map(guessLang);
+  if (langs.includes(null) || !langs.includes("fr") || !langs.includes("en")) return md;
+  return parts.filter((_, i) => langs[i] === lang).join("\n\n");
+}
+
 const FIRST = 6;
 
 /** Notes de version : une puce par ligne, aérées, repliées au-delà de six éléments. */
 export function ReleaseNotes({ notes }: { notes: string }) {
-  const blocks = parseNotes(notes);
+  const { lang, t } = useI18n();
+  const blocks = parseNotes(notesFor(notes, lang));
   const [open, setOpen] = useState(false);
   if (!blocks.length) return null;
   const shown = open ? blocks : blocks.slice(0, FIRST);
@@ -83,7 +108,7 @@ export function ReleaseNotes({ notes }: { notes: string }) {
       {hidden > 0 && (
         <Pressable onPress={() => setOpen(true)} hitSlop={8} style={{ marginTop: 6, alignSelf: "flex-start" }} accessibilityRole="button">
           <Body size={14} weight="medium" color={colors.signal}>
-            Tout afficher (+{hidden})
+            {t.notes.showAll(hidden)}
           </Body>
         </Pressable>
       )}

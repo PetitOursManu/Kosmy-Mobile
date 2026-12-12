@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 
+import type { Strings } from "../i18n";
 import type { AdminSpace, SpaceInput } from "./AdminProvider";
 
 /**
@@ -116,37 +117,12 @@ export const boardApi = {
   opened: (url: string, token: string, id: string) => call(url, token, "POST", `/api/spaces/${encodeURIComponent(id)}/opened`, {}),
 };
 
-/** Message en français pour une erreur du Board. */
-export function boardMessage(e: unknown): string {
+/** Message pour une erreur du Board, dans la langue de l'interface. */
+export function boardMessage(e: unknown, t: Strings): string {
   const err = e instanceof BoardError ? e : new BoardError("generic");
-  switch (err.code) {
-    case "network":
-      return "Le Board est injoignable. Vérifiez l'adresse et la connexion du téléphone.";
-    case "not_board":
-      return "Cette adresse ne répond pas comme un Kosmy Board.";
-    case "setup":
-      return "Ce Board n'est pas encore configuré : créez d'abord le compte administrateur dans un navigateur.";
-    case "login_failed":
-      return "E-mail ou mot de passe incorrect.";
-    case "locked": {
-      const wait = Number(err.extra.wait) || 60;
-      return `Trop d'essais. Réessayez dans ${Math.max(1, Math.ceil(wait / 60))} min.`;
-    }
-    case "code":
-      return "Code incorrect.";
-    case "ticket":
-      return "Trop d'essais ou trop d'attente : recommencez la connexion.";
-    case "auth":
-      return "La connexion au Board a expiré ou a été retirée. Reconnectez-vous.";
-    case "not_found":
-      return "Cet espace n'existe plus sur le Board. Tirez la liste vers le bas pour la mettre à jour.";
-    case "too_many":
-      return "Le Board a atteint le nombre maximal d'espaces.";
-    case "name":
-      return "Donnez un nom à cette appli.";
-    case "server":
-      return "Le Board a rencontré une erreur. Réessayez plus tard.";
-    default:
-      return err.status === 400 ? "Le Board refuse cette adresse. Vérifiez-la." : "Le Board n'a pas pu répondre. Réessayez.";
+  if (err.code === "locked") {
+    const wait = Number(err.extra.wait) || 60;
+    return t.board.locked(Math.max(1, Math.ceil(wait / 60)));
   }
+  return t.board.errors[err.code] ?? (err.status === 400 ? t.board.rejected : t.board.noAnswer);
 }

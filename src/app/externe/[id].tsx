@@ -8,17 +8,12 @@ import { ActionButton } from "../../components/ActionButton";
 import { versionLine } from "../../components/InstallRow";
 import { ReleaseNotes } from "../../components/ReleaseNotes";
 import { Body, Em, Mono, Serif } from "../../components/Typo";
+import { formatDate, formatSize, useT } from "../../i18n";
 import { repoUrl } from "../../store/external";
-import { formatSize } from "../../store/github";
-import { useStore } from "../../store/StoreProvider";
+import { failureMessage, useStore } from "../../store/StoreProvider";
 import { colors, ease, gutter } from "../../theme";
 
 const fade = (d: number) => FadeInDown.duration(700).delay(d).easing(ease);
-
-const date = (iso: string) => {
-  const d = new Date(iso);
-  return isNaN(d.getTime()) ? "" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-};
 
 function Row({ k, v }: { k: string; v: string }) {
   return (
@@ -36,15 +31,16 @@ export default function ExterneDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const store = useStore();
+  const t = useT();
   const ext = store.externals.find((e) => e.id === id);
   const s = ext ? store.statuses[ext.id] : undefined;
 
   if (!ext || !s) {
     return (
       <View style={[styles.center, { paddingTop: insets.top }]}>
-        <Serif size={40}>Appli introuvable</Serif>
+        <Serif size={40}>{t.app.notFound}</Serif>
         <Pressable onPress={() => router.back()} style={{ marginTop: 20 }}>
-          <Mono color={colors.paper}>← Retour</Mono>
+          <Mono color={colors.paper}>{t.common.back}</Mono>
         </Pressable>
       </View>
     );
@@ -54,16 +50,14 @@ export default function ExterneDetail() {
 
   const confirmRemove = () =>
     Alert.alert(
-      `Retirer ${ext.name} ?`,
-      s.installed
-        ? "Kosmy ne suivra plus ses mises à jour. L'appli reste installée sur le téléphone : vous pouvez aussi la désinstaller."
-        : "Kosmy ne suivra plus ce dépôt.",
+      t.external.removeTitle(ext.name),
+      s.installed ? t.external.removeTextInstalled : t.external.removeText,
       [
-        { text: "Annuler", style: "cancel" },
+        { text: t.common.cancel, style: "cancel" },
         ...(s.installed
           ? [
               {
-                text: "Désinstaller aussi",
+                text: t.external.uninstallToo,
                 style: "destructive" as const,
                 onPress: async () => {
                   store.uninstall(ext.id);
@@ -74,7 +68,7 @@ export default function ExterneDetail() {
             ]
           : []),
         {
-          text: "Retirer",
+          text: t.external.remove,
           style: "destructive",
           onPress: async () => {
             await store.removeExternal(ext.id);
@@ -90,11 +84,11 @@ export default function ExterneDetail() {
       contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40, paddingHorizontal: gutter }}
     >
       <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" style={styles.back}>
-        <Mono color={colors.paper}>← Retour</Mono>
+        <Mono color={colors.paper}>{t.common.back}</Mono>
       </Pressable>
 
       <Animated.View entering={fade(0)}>
-        <Mono style={{ marginBottom: 14 }}>Ajoutée depuis GitHub</Mono>
+        <Mono style={{ marginBottom: 14 }}>{t.external.kicker}</Mono>
         <View style={styles.head}>
           <SpaceLogo space={{ appId: null, name: ext.name }} size={72} />
           <Serif size={48} style={{ flex: 1 }} numberOfLines={2} adjustsFontSizeToFit accessibilityRole="header">
@@ -114,35 +108,35 @@ export default function ExterneDetail() {
         </Mono>
         <Serif size={32}>
           {ext.name}
-          {s.state === "update" ? <Em color={colors.signal}> · nouvelle version</Em> : null}
+          {s.state === "update" ? <Em color={colors.signal}>{t.app.newVersion}</Em> : null}
         </Serif>
         <Mono size={10} style={{ marginTop: 8 }} color={s.state === "update" && !s.task ? colors.signal : colors.mute}>
-          {versionLine(s)}
+          {versionLine(s, t)}
         </Mono>
         <View style={{ marginTop: 20 }}>
           <ActionButton status={s} wide />
         </View>
         {s.task?.phase === "downloading" && (
           <Body size={13} color={colors.mute} style={{ marginTop: 10, textAlign: "center" }}>
-            Touchez le bouton pour annuler le téléchargement.
+            {t.app.cancelDownloadHint}
           </Body>
         )}
         {s.task?.phase === "waiting_user" && (
           <Pressable onPress={() => store.cancel(ext.id)} style={{ marginTop: 12, alignSelf: "center" }}>
             <Body size={14} weight="medium" color={colors.mute}>
-              Annuler l'installation
+              {t.app.cancelInstall}
             </Body>
           </Pressable>
         )}
         {s.task?.phase === "error" && (
           <View style={styles.error}>
             <Body size={14} color={colors.paper}>
-              {s.task.message}
+              {failureMessage(s.task.failure, t)}
             </Body>
             {s.task.status === "conflict" && (
               <Pressable onPress={() => store.uninstall(ext.id)} style={{ marginTop: 10 }}>
                 <Body size={14} weight="semi" color={colors.signal}>
-                  Désinstaller la version actuelle →
+                  {t.app.uninstallCurrent}
                 </Body>
               </Pressable>
             )}
@@ -150,28 +144,28 @@ export default function ExterneDetail() {
         )}
         {!ext.package && !s.task && (
           <Body size={13} color={colors.mute} style={{ marginTop: 14 }}>
-            Si l'appli est déjà sur le téléphone, installez-la une fois depuis Kosmy : il suivra ensuite ses mises à jour.
+            {t.external.firstInstallHint}
           </Body>
         )}
 
         <View style={{ marginTop: 22 }}>
           {ext.package ? <Row k="Package" v={ext.package} /> : null}
-          {s.installed && <Row k="Installée" v={s.installed.versionName ? `v${s.installed.versionName.replace(/^v/i, "")}` : "Oui"} />}
-          {s.release && <Row k="Dernière version" v={s.release.tag} />}
-          {s.release?.publishedAt ? <Row k="Publiée le" v={date(s.release.publishedAt)} /> : null}
-          {s.asset && <Row k="Fichier" v={`${s.asset.name} · ${formatSize(s.asset.size)}`} />}
-          {s.release && !s.asset && <Row k="Fichier" v="Aucun APK compatible avec cet appareil" />}
+          {s.installed && <Row k={t.app.installed} v={s.installed.versionName ? `v${s.installed.versionName.replace(/^v/i, "")}` : t.app.yes} />}
+          {s.release && <Row k={t.app.latest} v={s.release.tag} />}
+          {s.release?.publishedAt ? <Row k={t.app.published} v={formatDate(s.release.publishedAt, t)} /> : null}
+          {s.asset && <Row k={t.app.file} v={`${s.asset.name} · ${formatSize(s.asset.size, t)}`} />}
+          {s.release && !s.asset && <Row k={t.app.file} v={t.app.noApk} />}
         </View>
 
         {s.release?.notes ? (
           <View style={{ marginTop: 22 }}>
-            <Mono style={{ marginBottom: 14 }}>Nouveautés</Mono>
+            <Mono style={{ marginBottom: 14 }}>{t.app.whatsNew}</Mono>
             <ReleaseNotes notes={s.release.notes} />
           </View>
         ) : null}
         <Pressable onPress={() => Linking.openURL(`${url}/releases`)} style={{ marginTop: 18 }}>
           <Body size={14} weight="medium" color={colors.paper}>
-            Toutes les releases ↗
+            {t.app.allReleases}
           </Body>
         </Pressable>
       </Animated.View>
@@ -179,7 +173,7 @@ export default function ExterneDetail() {
       <Animated.View entering={fade(200)}>
         <Pressable onPress={() => Linking.openURL(url)} style={styles.repo} accessibilityRole="link">
           <View style={{ flex: 1 }}>
-            <Mono style={{ marginBottom: 6 }}>Code source</Mono>
+            <Mono style={{ marginBottom: 6 }}>{t.app.source}</Mono>
             <Body size={16} color={colors.paper} weight="medium" numberOfLines={1}>
               {url.replace(/^https:\/\//, "")}
             </Body>
@@ -190,9 +184,9 @@ export default function ExterneDetail() {
         </Pressable>
         <Pressable onPress={confirmRemove} style={styles.link} accessibilityRole="button">
           <Body weight="medium" size={15} color={colors.danger}>
-            Retirer de mes applis
+            {t.external.removeFromApps}
           </Body>
-          <Mono size={10}>Kosmy ne suivra plus ce dépôt</Mono>
+          <Mono size={10}>{t.external.removeHint}</Mono>
         </Pressable>
       </Animated.View>
     </ScrollView>

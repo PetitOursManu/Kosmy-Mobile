@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-06",
+  "updated": "2026-12-12",
   "github": "https://github.com/PetitOursManu",
   "kosmy": {
     "repo": "Kosmy-Mobile",
@@ -234,6 +234,23 @@
         "package": "io.github.petitoursmanu.threadlines",
         "repo": "threadlines",
         "assetPattern": "^threadlines-mobile-[0-9.]+(-[0-9]+)?\\.apk$"
+      }
+    },
+    {
+      "id": "tossy", "n": "14", "name": "Tossy", "theme": "work",
+      "color": "#e2385f", "ink": "#ffffff", "logo": "logos/tossy.png",
+      "repo": "Tossy", "platforms": ["Web", "PWA", "Android", "Auto-hébergé"],
+      "admin": { "path": "/" },
+      "languages": ["fr", "en"],
+      "text": {
+        "fr": { "line": "Vos fichiers d'un appareil à l'autre, en deux gestes.", "more": "Fichiers, textes et liens entre téléphone et PC · direct sur le même Wi-Fi, à travers Internet sinon · dans le menu Partager d'Android · comptes privés, sur invitation · aperçu des fichiers reçus" },
+        "en": { "line": "Your files from one device to another, in two taps.", "more": "Files, text and links between phone and PC · direct on the same Wi-Fi, across the Internet otherwise · in Android's Share menu · private, invite-only accounts · preview of received files" }
+      },
+      "android": {
+        "name": "Tossy",
+        "package": "app.tossy",
+        "repo": "Tossy",
+        "assetPattern": "^Tossy-[0-9.]+\\.apk$"
       }
     }
   ]

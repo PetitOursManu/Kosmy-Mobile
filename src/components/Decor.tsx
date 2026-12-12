@@ -1,3 +1,4 @@
+import * as Haptics from "expo-haptics";
 import { useEffect } from "react";
 import { Linking, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, {
@@ -13,6 +14,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, Path, Text as SvgText, TextPath } from "react-native-svg";
 
+import { useI18n, type LangPref } from "../i18n";
 import { colors, ease, fonts, gutter } from "../theme";
 import { Body, Mono } from "./Typo";
 
@@ -90,18 +92,54 @@ export function Headline({
   );
 }
 
-/** Pied de page : crédit et grand « Kosmy » en contour. */
+/** Les noms des langues ne se traduisent pas ; « auto » suit le téléphone. */
+const LANGS: { id: LangPref; name?: string }[] = [{ id: "auto" }, { id: "fr", name: "Français" }, { id: "en", name: "English" }];
+
+/** Pied de page : choix de la langue, crédit et grand « Kosmy » en contour. */
 export function Footer() {
   const { width } = useWindowDimensions();
+  const { t, pref, setPref } = useI18n();
   const w = width - gutter * 2;
+  const [before, mocky = "", after = ""] = t.home.credit.split("*");
   return (
     <View style={styles.foot}>
-      <Mono size={10} style={{ lineHeight: 16 }}>
-        Fait par PetitOursManu · chaque logo appartient à son application
+      <View style={styles.langs} accessibilityRole="radiogroup" accessibilityLabel={t.lang.label}>
+        <Mono size={10} style={{ marginRight: 4 }}>
+          {t.lang.label}
+        </Mono>
+        {LANGS.map((l) => {
+          const on = pref === l.id;
+          return (
+            <Pressable
+              key={l.id}
+              onPress={() => {
+                if (on) return;
+                Haptics.selectionAsync().catch(() => {});
+                setPref(l.id);
+              }}
+              hitSlop={6}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={l.name ?? t.lang.autoLabel}
+              style={[styles.lang, on && styles.langOn]}
+            >
+              <Mono size={10} color={on ? colors.bg : colors.text2} weight={on ? "medium" : undefined}>
+                {l.name ?? t.lang.auto}
+              </Mono>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Mono size={10} style={{ lineHeight: 16, marginTop: 24 }}>
+        {t.home.made}
       </Mono>
       <Pressable onPress={() => Linking.openURL("https://github.com/PetitOursManu/Mocky")} style={{ marginTop: 10 }}>
         <Body size={13} color={colors.mute}>
-          Design réalisé avec <Body size={13} color={colors.paper} weight="medium">Mocky</Body> ↗
+          {before}
+          <Body size={13} color={colors.paper} weight="medium">
+            {mocky}
+          </Body>
+          {after}
         </Body>
       </Pressable>
       <Svg width={w} height={w * 0.42} viewBox="0 0 400 168" style={{ marginTop: 18 }}>
@@ -125,4 +163,7 @@ export function Footer() {
 const styles = StyleSheet.create({
   scrim: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: "rgba(13,12,10,0.94)" },
   foot: { marginTop: 56, paddingTop: 28, paddingHorizontal: gutter, borderTopWidth: 1, borderTopColor: colors.line },
+  langs: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  lang: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  langOn: { backgroundColor: colors.signal, borderColor: colors.signal },
 });

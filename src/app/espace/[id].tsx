@@ -9,7 +9,8 @@ import { WebView, type WebViewNavigation } from "react-native-webview";
 import Installer from "../../../modules/kosmy-installer";
 import { hostOf, isCleartext, spaceUrl, useAdmin } from "../../admin/AdminProvider";
 import { SpaceLogo } from "../../admin/SpaceLogo";
-import { Body, Em, Mono, Serif } from "../../components/Typo";
+import { Body, emphasize, Mono, Serif } from "../../components/Typo";
+import { useT } from "../../i18n";
 import { colors, ease, gutter } from "../../theme";
 
 /** L'adresse est-elle sur l'instance elle-même (même schéma, hôte et port) ? */
@@ -21,28 +22,18 @@ function sameOrigin(url: string, base: string) {
 /** Schémas que la WebView sait ouvrir elle-même ; le reste (mailto:, tel:, intent:…) part vers Android. */
 const WEB = /^(https?|about|data|blob|javascript):/i;
 
-const ERRORS: Record<string, string> = {
-  ERR_NAME_NOT_RESOLVED: "Cette adresse n'existe pas, ou le téléphone n'est pas connecté.",
-  ERR_INTERNET_DISCONNECTED: "Le téléphone n'est pas connecté à Internet.",
-  ERR_CONNECTION_REFUSED: "Le serveur refuse la connexion : l'appli est peut-être arrêtée.",
-  ERR_CONNECTION_TIMED_OUT: "Le serveur ne répond pas.",
-  ERR_ADDRESS_UNREACHABLE: "Le serveur est injoignable depuis ce réseau.",
-  ERR_CLEARTEXT_NOT_PERMITTED: "Les adresses http ne sont pas autorisées.",
-  ERR_CERT_AUTHORITY_INVALID: "Le certificat HTTPS du serveur n'est pas reconnu.",
-  ERR_CERT_COMMON_NAME_INVALID: "Le certificat HTTPS ne correspond pas à cette adresse.",
-  ERR_CERT_DATE_INVALID: "Le certificat HTTPS du serveur a expiré.",
-};
-
 export default function Espace() {
   // « url » : une page précise de l'instance (le lien d'une notification), sinon sa page d'admin.
   const { id, url: target } = useLocalSearchParams<{ id: string; url?: string }>();
   const insets = useSafeAreaInsets();
   const admin = useAdmin();
+  const t = useT();
   const space = admin.spaces.find((s) => s.id === id);
   const web = useRef<WebView>(null);
   const [nav, setNav] = useState<{ canGoBack: boolean; url: string; title: string }>({ canGoBack: false, url: "", title: "" });
   const [loaded, setLoaded] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  // Erreur de chargement : son code Chromium (ERR_…) et la description d'origine, traduits à l'affichage.
+  const [failure, setFailure] = useState<{ code: string; description: string } | null>(null);
   const [everUnlocked, setEverUnlocked] = useState(admin.unlocked);
   const progress = useSharedValue(0);
   const shown = useSharedValue(1);
@@ -88,11 +79,9 @@ export default function Espace() {
   if (!space) {
     return (
       <View style={[styles.center, { paddingTop: insets.top }]}>
-        <Serif size={40}>
-          Instance <Em>introuvable</Em>
-        </Serif>
+        <Serif size={40}>{emphasize(t.space.notFound)}</Serif>
         <Pressable onPress={() => router.back()} style={{ marginTop: 20 }}>
-          <Mono color={colors.paper}>← Retour</Mono>
+          <Mono color={colors.paper}>{t.common.back}</Mono>
         </Pressable>
       </View>
     );
@@ -112,7 +101,7 @@ export default function Espace() {
           hitSlop={8}
           style={styles.icon}
           accessibilityRole="button"
-          accessibilityLabel="Revenir à Kosmy"
+          accessibilityLabel={t.space.backToKosmy}
         >
           <Mono color={colors.paper} size={16}>
             ←
@@ -124,7 +113,7 @@ export default function Espace() {
             {space.name}
           </Body>
           <Mono size={9} numberOfLines={1} color={clear ? colors.danger : elsewhere ? colors.text2 : colors.mute}>
-            {clear ? "Non chiffré · " : ""}
+            {clear ? `${t.common.notEncrypted} · ` : ""}
             {hostOf(current)}
           </Mono>
         </View>
@@ -136,7 +125,7 @@ export default function Espace() {
           hitSlop={6}
           style={styles.icon}
           accessibilityRole="button"
-          accessibilityLabel="Recharger la page"
+          accessibilityLabel={t.space.reload}
         >
           <Mono color={colors.paper} size={16}>
             ↻
@@ -147,7 +136,7 @@ export default function Espace() {
           hitSlop={6}
           style={styles.icon}
           accessibilityRole="button"
-          accessibilityLabel="Ouvrir dans le navigateur"
+          accessibilityLabel={t.space.openInBrowser}
         >
           <Mono color={colors.paper} size={16}>
             ↗
@@ -191,8 +180,8 @@ export default function Espace() {
             }}
             onError={({ nativeEvent }) => {
               shown.set(withTiming(0, { duration: 300 }));
-              const code = (nativeEvent.description || "").match(/ERR_[A-Z_]+/)?.[0] ?? "";
-              setFailure(ERRORS[code] ?? (nativeEvent.description || "La page n'a pas pu être chargée."));
+              const description = nativeEvent.description || "";
+              setFailure({ code: description.match(/ERR_[A-Z_]+/)?.[0] ?? "", description });
             }}
             renderError={() => <View style={{ flex: 1, backgroundColor: colors.bg }} />}
           />
@@ -201,17 +190,17 @@ export default function Espace() {
         {!loaded && !failure && everUnlocked && (
           <Animated.View exiting={FadeOut.duration(300)} style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
             <SpaceLogo space={space} size={64} />
-            <Mono style={{ marginTop: 18 }}>Connexion à {hostOf(url)}…</Mono>
+            <Mono style={{ marginTop: 18 }}>{t.space.connecting(hostOf(url))}</Mono>
           </Animated.View>
         )}
 
         {failure && (
           <Animated.View entering={FadeIn.duration(300)} style={[StyleSheet.absoluteFill, styles.panel]}>
-            <Mono color={colors.danger}>Page injoignable</Mono>
+            <Mono color={colors.danger}>{t.space.unreachable}</Mono>
             <Serif size={44} style={{ marginTop: 12 }}>
-              Impossible d'ouvrir <Em>{space.name}.</Em>
+              {emphasize(t.space.cantOpen, undefined, { name: space.name })}
             </Serif>
-            <Body style={{ marginTop: 14 }}>{failure}</Body>
+            <Body style={{ marginTop: 14 }}>{t.space.errors[failure.code] ?? (failure.description || t.space.loadFailed)}</Body>
             <Body size={13} color={colors.mute} style={{ marginTop: 8 }} selectable>
               {current}
             </Body>
@@ -225,7 +214,7 @@ export default function Espace() {
               accessibilityRole="button"
             >
               <Body weight="semi" size={15} color={colors.bg}>
-                Réessayer
+                {t.common.retry}
               </Body>
             </Pressable>
             <Pressable
@@ -234,7 +223,7 @@ export default function Espace() {
               accessibilityRole="button"
             >
               <Body weight="medium" size={15} color={colors.mute}>
-                Modifier l'adresse
+                {t.space.editAddress}
               </Body>
             </Pressable>
           </Animated.View>
@@ -242,21 +231,19 @@ export default function Espace() {
 
         {!unlocked && (
           <Animated.View entering={FadeIn.duration(200)} style={[StyleSheet.absoluteFill, styles.panel, { backgroundColor: colors.bg }]}>
-            <Mono color={colors.signal}>Espace protégé</Mono>
+            <Mono color={colors.signal}>{t.space.protectedKicker}</Mono>
             <Serif size={48} style={{ marginTop: 12 }}>
-              Espace <Em>verrouillé.</Em>
+              {emphasize(t.space.lockedTitle)}
             </Serif>
-            <Body style={{ marginTop: 14 }}>
-              Utilisez l'empreinte ou le code de votre téléphone pour ouvrir l'administration de {space.name}.
-            </Body>
+            <Body style={{ marginTop: 14 }}>{t.space.lockedText(space.name)}</Body>
             <Pressable onPress={ask} style={styles.cta} accessibilityRole="button">
               <Body weight="semi" size={15} color={colors.bg}>
-                Déverrouiller
+                {t.space.unlock}
               </Body>
             </Pressable>
             <Pressable onPress={() => router.back()} style={styles.second} accessibilityRole="button">
               <Body weight="medium" size={15} color={colors.mute}>
-                Revenir à Kosmy
+                {t.space.backToKosmy}
               </Body>
             </Pressable>
           </Animated.View>
