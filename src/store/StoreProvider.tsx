@@ -6,7 +6,17 @@ import { AppState } from "react-native";
 import Installer, { type InstallStatus, type PackageDetails } from "../../modules/kosmy-installer";
 import { useCatalog } from "../catalog/CatalogProvider";
 import type { AndroidRelease } from "../catalog/types";
-import { compareVersions, fetchLatestRelease, parseVersion, pickApk, type Release, type ReleaseAsset } from "./github";
+import type { Strings } from "../i18n";
+import {
+  compareVersions,
+  fetchLatestRelease,
+  parseVersion,
+  pickApk,
+  ReleaseError,
+  type Release,
+  type ReleaseAsset,
+  type ReleaseFailure,
+} from "./github";
 
 /** Une appli installable : une appli du catalogue avec un APK, ou Kosmy elle-même. */
 export interface Installable {
@@ -17,19 +27,30 @@ export interface Installable {
 
 export type AppState_ = "not_installed" | "update" | "up_to_date" | "unknown";
 
+/**
+ * Échec d'une installation : un code, traduit à l'affichage (voir `failureMessage`).
+ * « raw » : message d'origine du téléphone ; « wrong_package » : l'APK n'installe pas l'appli attendue.
+ */
+export interface InstallFailure {
+  code: string;
+  detail?: string;
+  got?: string;
+  expected?: string;
+}
+
 export type Task =
   | { phase: "downloading"; progress: number; written: number; total: number }
   | { phase: "verifying" }
   | { phase: "installing" }
   | { phase: "waiting_user" }
   | { phase: "done" }
-  | { phase: "error"; message: string; status?: InstallStatus };
+  | { phase: "error"; failure: InstallFailure; status?: InstallStatus };
 
 export interface AppStatus {
   item: Installable;
   installed: PackageDetails | null;
   release: Release | null;
-  releaseError: string | null;
+  releaseError: ReleaseFailure | null;
   asset: ReleaseAsset | null;
   state: AppState_;
   task: Task | null;
@@ -60,16 +81,13 @@ type InstallRecord = Record<string, { tag: string; versionCode: number }>;
 
 const RELEASE_TTL = 10 * 60 * 1000;
 
-export const ERRORS: Record<string, string> = {
-  aborted: "Installation annulée.",
-  blocked: "Android a bloqué l'installation.",
-  conflict:
-    "La version installée n'a pas la même signature que celle de GitHub. Désinstallez-la d'abord, puis installez-la depuis Kosmy.",
-  incompatible: "Cet APK n'est pas compatible avec votre appareil.",
-  invalid: "Le fichier APK est invalide ou incomplet.",
-  storage: "Pas assez d'espace de stockage.",
-  failure: "L'installation a échoué.",
-};
+/** Le message d'un échec d'installation, dans la langue de l'interface. */
+export function failureMessage(f: InstallFailure, t: Strings): string {
+  if (f.code === "wrong_package") return t.install.wrongPackage(f.got ?? "?", f.expected ?? "?");
+  if (f.code === "raw") return f.detail || t.install.errors.failure;
+  const text = t.install.errors[f.code] ?? t.install.errors.failure;
+  return f.detail ? `${text}\n${f.detail}` : text;
+}
 
 const splitRepo = (github: string, repo: string): [string, string] => {
   if (repo.includes("/")) {
@@ -103,7 +121,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const abis = useMemo(() => Installer.getSupportedAbis(), []);
   const [installed, setInstalled] = useState<Record<string, PackageDetails | null>>({});
   const [releases, setReleases] = useState<Record<string, Release | null>>({});
-  const [releaseErrors, setReleaseErrors] = useState<Record<string, string | null>>({});
+  const [releaseErrors, setReleaseErrors] = useState<Record<string, ReleaseFailure | null>>({});
   const [records, setRecords] = useState<InstallRecord>({});
   const [tasks, setTasks] = useState<Record<string, Task | null>>({});
   const [loadingReleases, setLoadingReleases] = useState(false);
@@ -113,8 +131,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const sessions = useRef<Record<number, string>>({});
   const downloads = useRef<Record<string, { cancel: () => void }>>({});
   const waitingSince = useRef<Record<string, number>>({});
+  // Liste à jour pour les fonctions appelées plus tard. Cet effet passe avant ceux qui relancent une vérification.
   const itemsRef = useRef(items);
-  itemsRef.current = items;
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   const setTask = useCallback((id: string, task: Task | null) => setTasks((t) => ({ ...t, [id]: task })), []);
 
@@ -136,7 +157,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             setReleases((x) => ({ ...x, [item.id]: r }));
             setReleaseErrors((x) => ({ ...x, [item.id]: null }));
           } catch (e) {
-            setReleaseErrors((x) => ({ ...x, [item.id]: (e as Error).message }));
+            const failure: ReleaseFailure = e instanceof ReleaseError ? e.failure : { code: "offline" };
+            setReleaseErrors((x) => ({ ...x, [item.id]: failure }));
           }
         }),
       );
@@ -166,8 +188,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setTask(id, { phase: "done" });
         setTimeout(() => setTasks((t) => (t[id]?.phase === "done" ? { ...t, [id]: null } : t)), 2500);
       } else {
-        const text = (status && ERRORS[status]) || ERRORS.failure;
-        setTask(id, status === "aborted" ? null : { phase: "error", status, message: text + (message && status === "failure" ? `\n${message}` : "") });
+        // Le détail donné par Android n'aide que pour un échec sans cause connue.
+        const detail = message && status === "failure" ? message : undefined;
+        setTask(id, status === "aborted" ? null : { phase: "error", status, failure: { code: status ?? "failure", detail } });
       }
     },
     [readInstalled, setTask],
@@ -203,7 +226,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       const asset = pickApk(release.assets, abis, item.android.assetPattern);
       if (!asset) {
-        setTask(id, { phase: "error", message: "Aucun APK de cette release ne convient à votre appareil." });
+        setTask(id, { phase: "error", failure: { code: "no_apk" } });
         return;
       }
 
@@ -234,9 +257,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
         setTask(id, { phase: "verifying" });
         const archive = Installer.getArchiveInfo(file.uri);
-        if (!archive) throw new Error("Le fichier téléchargé n'est pas un APK valide.");
+        if (!archive) {
+          setTask(id, { phase: "error", failure: { code: "not_apk" } });
+          return;
+        }
         if (archive.packageName !== item.android.package) {
-          throw new Error(`Ce fichier installe « ${archive.packageName} » au lieu de « ${item.android.package} ».`);
+          setTask(id, { phase: "error", failure: { code: "wrong_package", got: archive.packageName, expected: item.android.package } });
+          return;
         }
 
         const next = { ...records, [item.android.package]: { tag: release.tag, versionCode: archive.versionCode } };
@@ -257,7 +284,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         delete downloads.current[id];
         const msg = (e as Error).message || "";
         if (/cancel/i.test(msg)) setTask(id, null);
-        else setTask(id, { phase: "error", message: msg || ERRORS.failure });
+        else setTask(id, { phase: "error", failure: msg ? { code: "raw", detail: msg } : { code: "failure" } });
       }
     },
     [abis, records, releases, setTask],
@@ -281,9 +308,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // Retour dans Kosmy : versions installées à jour, autorisation accordée, confirmation abandonnée.
   const permissionRef = useRef(permissionFor);
-  permissionRef.current = permissionFor;
   const installRef = useRef(install);
-  installRef.current = install;
+  useEffect(() => {
+    permissionRef.current = permissionFor;
+    installRef.current = install;
+  }, [permissionFor, install]);
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => {
       if (s !== "active") return;

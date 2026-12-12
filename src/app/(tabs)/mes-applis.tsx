@@ -4,7 +4,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useCatalog } from "../../catalog/CatalogProvider";
 import { InstallRow } from "../../components/InstallRow";
-import { Body, Em, Mono, Serif } from "../../components/Typo";
+import { Body, emphasize, Mono, Serif } from "../../components/Typo";
+import { useT } from "../../i18n";
 import { StatusScrim } from "../../components/Decor";
 import { useStore } from "../../store/StoreProvider";
 import { colors, ease, gutter } from "../../theme";
@@ -15,6 +16,7 @@ export default function MesApplis() {
   const insets = useSafeAreaInsets();
   const { catalog, refresh: refreshCatalog } = useCatalog();
   const store = useStore();
+  const t = useT();
 
   const all = catalog.apps.filter((a) => a.android).map((a) => store.statuses[a.id]).filter(Boolean);
   const updates = all.filter((s) => s.state === "update");
@@ -54,14 +56,11 @@ export default function MesApplis() {
       }
     >
       <Animated.View entering={fade(0)}>
-        <Mono style={{ marginBottom: 14 }}>(03) — Sur cet appareil</Mono>
+        <Mono style={{ marginBottom: 14 }}>{t.myApps.kicker}</Mono>
         <Serif size={58} accessibilityRole="header">
-          Mes <Em color={colors.signal}>applis</Em>
+          {emphasize(t.myApps.title, colors.signal)}
         </Serif>
-        <Body style={{ marginTop: 16 }}>
-          Kosmy installe les versions Android publiées dans les releases GitHub de chaque dépôt, et vous prévient quand une nouvelle version
-          sort.
-        </Body>
+        <Body style={{ marginTop: 16 }}>{t.myApps.text}</Body>
       </Animated.View>
 
       {updates.length > 1 && (
@@ -72,15 +71,15 @@ export default function MesApplis() {
             onPress={() => updates.forEach((s) => !s.task && store.install(s.item.id))}
           >
             <Body weight="semi" size={15} color={colors.bg}>
-              Tout mettre à jour ({updates.length})
+              {t.myApps.updateAll(updates.length)}
             </Body>
           </Pressable>
         </Animated.View>
       )}
 
-      {section("Mises à jour", updates, 150)}
-      {section("Installées", installed, 220)}
-      {section("À installer", available, 290)}
+      {section(t.myApps.updates, updates, 150)}
+      {section(t.myApps.installed, installed, 220)}
+      {section(t.myApps.available, available, 290)}
 
       {self && (
         <Animated.View entering={fade(360)} style={{ marginTop: 34 }}>
@@ -90,16 +89,14 @@ export default function MesApplis() {
           </View>
           {!self.release && (
             <Body size={13} color={colors.mute} style={{ marginTop: 10 }}>
-              {self.releaseError === "Aucune release publiée"
-                ? "Aucune release de Kosmy n'est encore publiée sur GitHub."
-                : "Impossible de vérifier la version de Kosmy pour le moment."}
+              {self.releaseError?.code === "none" ? t.myApps.noKosmyRelease : t.myApps.kosmyUnknown}
             </Body>
           )}
         </Animated.View>
       )}
 
       <Mono size={10} style={{ marginTop: 34, lineHeight: 16 }}>
-        Tirez vers le bas pour vérifier les mises à jour
+        {t.myApps.pull}
       </Mono>
     </ScrollView>
     <StatusScrim />

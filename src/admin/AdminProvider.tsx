@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from "react-native";
 
 import Installer from "../../modules/kosmy-installer";
+import { strings, useT, type Strings } from "../i18n";
 import { BoardError, boardApi, boardMessage, type BoardUser } from "./board";
 import { BOARD_KEY, TOKEN_KEY } from "./keys";
 
@@ -49,20 +50,23 @@ export const spaceUrl = (s: Pick<AdminSpace, "base" | "path">) => s.base + (s.pa
 export const hostOf = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
 export const isCleartext = (url: string) => /^http:\/\//i.test(url);
 
+/** Pourquoi une adresse saisie n'est pas utilisable : le texte est dans `t.address`. */
+export type AddressError = keyof Strings["address"];
+
 /**
  * Nettoie l'adresse saisie : ajoute https:// si besoin, retire la page d'admin si elle a été collée avec.
- * Renvoie une erreur en français si l'adresse n'est pas utilisable.
+ * Renvoie le code d'une erreur si l'adresse n'est pas utilisable.
  */
-export function normalizeBase(input: string, adminPath?: string): { base: string } | { error: string } {
+export function normalizeBase(input: string, adminPath?: string): { base: string } | { error: AddressError } {
   let s = input.trim();
-  if (!s) return { error: "Indiquez l'adresse de votre instance." };
+  if (!s) return { error: "empty" };
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = `https://${s}`;
   const m = s.match(/^(https?):\/\/([^/?#\s]+)(\/[^?#\s]*)?(?:[?#].*)?$/i);
-  if (!m) return { error: "Cette adresse ne commence ni par https:// ni par http://." };
+  if (!m) return { error: "scheme" };
   const [, scheme, host, rawPath = ""] = m;
-  if (host.includes("@")) return { error: "Retirez l'identifiant de l'adresse : vous vous connecterez dans la page." };
+  if (host.includes("@")) return { error: "credentials" };
   if (!/^(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(:\d{1,5})?$/i.test(host) || /^\.|\.\.|\.$/.test(host.replace(/:\d+$/, ""))) {
-    return { error: "L'adresse ne semble pas valide." };
+    return { error: "invalid" };
   }
   let path = rawPath.replace(/\/+$/, "");
   if (adminPath && adminPath !== "/" && path.toLowerCase().endsWith(adminPath.replace(/\/+$/, "").toLowerCase())) {
@@ -93,7 +97,7 @@ interface AdminState {
   /** Kosmy Board relié, ou null. Tant qu'il est relié, les espaces sont ceux du compte. */
   board: BoardLink | null;
   syncing: boolean;
-  /** Dernière erreur de synchronisation, en français. */
+  /** Dernière erreur de synchronisation, dans la langue de l'interface. */
   syncError: string | null;
   /** Relie le Board après la connexion : les espaces du téléphone rejoignent le compte, puis la liste du Board arrive. */
   linkBoard: (url: string, token: string, user: BoardUser) => Promise<void>;
@@ -115,7 +119,10 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const [unlocked, setUnlocked] = useState(false);
   const [board, setBoard] = useState<BoardLink | null>(null);
   const [syncing, setSyncing] = useState(false);
-  const [syncError, setSyncError] = useState<string | null>(null);
+  // L'erreur elle-même : son texte est choisi à l'affichage, il suit donc un changement de langue.
+  const [syncFailure, setSyncFailure] = useState<{ error: unknown } | null>(null);
+  const t = useT();
+  const syncError = syncFailure ? boardMessage(syncFailure.error, t) : null;
   // Copie toujours à jour de la liste, pour les fonctions appelées après un await.
   const spacesRef = useRef(spaces);
   // Board relié et son jeton, à jour eux aussi.
@@ -261,10 +268,10 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     if (pulling.current) return pulling.current;
     setSyncing(true);
     const p = pull()
-      .then(() => setSyncError(null))
+      .then(() => setSyncFailure(null))
       .catch((e) => {
         checkAuth(e);
-        setSyncError(boardMessage(e));
+        setSyncFailure({ error: e });
       })
       .finally(() => {
         pulling.current = null;
@@ -278,7 +285,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     async (url: string, token: string, user: BoardUser) => {
       await SecureStore.setItemAsync(TOKEN_KEY, token);
       saveBoard({ url, user, merged: false }, token);
-      setSyncError(null);
+      setSyncFailure(null);
       await sync();
     },
     [saveBoard, sync],
@@ -287,7 +294,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const unlinkBoard = useCallback(async () => {
     const l = link.current;
     saveBoard(null);
-    setSyncError(null);
+    setSyncFailure(null);
     // Le jeton est aussi retiré du Board (s'il est joignable).
     if (l) await boardApi.logout(l.board.url, l.token).catch(() => {});
   }, [saveBoard]);
@@ -373,8 +380,8 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const authenticate = useCallback(async () => {
     if (authenticating.current) return authenticating.current;
     const p = LocalAuthentication.authenticateAsync({
-      promptMessage: "Déverrouiller les espaces admin",
-      cancelLabel: "Annuler",
+      promptMessage: strings().admin.unlockPrompt,
+      cancelLabel: strings().common.cancel,
       requireConfirmation: false,
     })
       .then((r) => r.success)

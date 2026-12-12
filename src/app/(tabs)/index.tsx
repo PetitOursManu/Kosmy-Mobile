@@ -17,7 +17,8 @@ import { useCatalog } from "../../catalog/CatalogProvider";
 import { Footer, Headline, Stamp, StatusScrim } from "../../components/Decor";
 import { InstallRow } from "../../components/InstallRow";
 import { OrbitSystem } from "../../components/OrbitSystem";
-import { Body, Em, Mono, Serif } from "../../components/Typo";
+import { Body, emphasize, Mono, Serif } from "../../components/Typo";
+import { countWord, useT } from "../../i18n";
 import { useStore } from "../../store/StoreProvider";
 import { colors, ease, gutter } from "../../theme";
 
@@ -39,6 +40,7 @@ export default function Home() {
   const { width } = useWindowDimensions();
   const { catalog, refresh: refreshCatalog, refreshing } = useCatalog();
   const store = useStore();
+  const t = useT();
   const size = Math.min(width - gutter * 2, 440);
   const androidApps = catalog.apps.filter((a) => a.android).map((a) => store.statuses[a.id]).filter(Boolean);
   const installed = androidApps.filter((s) => s.installed).length;
@@ -77,7 +79,7 @@ export default function Home() {
         </View>
         <View style={styles.status}>
           <BlinkDot />
-          <Mono size={10}>{catalog.apps.length} applis en orbite</Mono>
+          <Mono size={10}>{t.home.inOrbit(catalog.apps.length)}</Mono>
         </View>
       </Animated.View>
 
@@ -87,13 +89,12 @@ export default function Home() {
 
       <View style={{ paddingHorizontal: gutter, marginTop: 24 }}>
         <Animated.View entering={fade(100)}>
-          <Mono style={{ marginBottom: 20, lineHeight: 17 }}>Catalogue N°01 — Logiciels libres, faits main, par PetitOursManu</Mono>
+          <Mono style={{ marginBottom: 20, lineHeight: 17 }}>{t.home.kicker}</Mono>
         </Animated.View>
-        <Headline lines={[["Des", "applis"], ["libres,", "à"], ["installer"], ["chez", "soi."]]} accent="libres," />
+        <Headline lines={t.home.headline} accent={t.home.accent} />
         <Animated.View entering={fade(800)}>
           <Body size={17} style={{ marginTop: 24 }}>
-            {catalog.apps.length === 8 ? "Huit" : catalog.apps.length} applications open source publiées sur GitHub : de la musique, de l'IA, des
-            tableaux de bord, de la documentation et de quoi s'organiser. Pas d'abonnement, vos données restent chez vous.
+            {t.home.text(countWord(catalog.apps.length, t))}
           </Body>
           <View style={styles.actions}>
             <Pressable
@@ -104,13 +105,13 @@ export default function Home() {
             >
               <Animated.View style={[styles.btn, cta]}>
                 <Body weight="semi" size={15} color={colors.bg}>
-                  Découvrir les applis →
+                  {t.home.explore}
                 </Body>
               </Animated.View>
             </Pressable>
             <Pressable onPress={() => Linking.openURL(catalog.github)} accessibilityRole="link">
               <Body weight="medium" size={15} color={colors.paper} style={styles.link}>
-                Voir sur GitHub ↗
+                {t.home.github}
               </Body>
             </Pressable>
           </View>
@@ -120,20 +121,20 @@ export default function Home() {
       {/* Android */}
       <Animated.View entering={fade(1000)} style={styles.panel}>
         <View style={styles.stamp}>
-          <Stamp text="KOSMY · INSTALLER · METTRE À JOUR · " size={92} />
+          <Stamp text={t.home.stamp} size={92} />
         </View>
         <Mono color={colors.signal} style={{ marginBottom: 18 }}>
-          (02) — Sur cet appareil
+          {t.home.deviceKicker}
         </Mono>
         <Serif size={48} style={{ maxWidth: "75%" }}>
-          Installez <Em>en un geste.</Em>
+          {emphasize(t.home.deviceTitle)}
         </Serif>
         <Body size={16} style={{ marginTop: 18 }}>
-          Les versions Android de vos applis, installées et mises à jour directement depuis leurs releases GitHub.
+          {t.home.deviceText}
         </Body>
         <Mono size={10} style={{ marginTop: 18 }}>
-          {androidApps.length} applis Android · {installed} installée{installed > 1 ? "s" : ""}
-          {store.updateCount ? ` · ${store.updateCount} mise${store.updateCount > 1 ? "s" : ""} à jour` : ""}
+          {t.home.stats(androidApps.length, installed)}
+          {store.updateCount ? ` · ${t.updates(store.updateCount)}` : ""}
         </Mono>
         <View style={{ marginTop: 14, borderBottomWidth: 1, borderBottomColor: colors.line }}>
           {androidApps.map((s, i) => (
@@ -142,7 +143,7 @@ export default function Home() {
         </View>
         <Pressable onPress={() => router.navigate("/mes-applis")} style={{ marginTop: 18 }} accessibilityRole="button">
           <Body weight="medium" size={15} color={colors.paper}>
-            Tout voir dans Mes applis →
+            {t.home.seeAll}
           </Body>
         </Pressable>
       </Animated.View>

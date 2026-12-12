@@ -17,6 +17,7 @@ import Svg, { Circle, Defs, Line, Path, Text as SvgText, TextPath } from "react-
 
 import { useCatalog } from "../catalog/CatalogProvider";
 import type { CatalogApp, Theme } from "../catalog/types";
+import { useI18n } from "../i18n";
 import { colors, ease, fonts } from "../theme";
 import { AppLogo } from "./AppLogo";
 import { Mono } from "./Typo";
@@ -74,6 +75,7 @@ const Satellite = memo(function Satellite({
   onPress: (id: string) => void;
 }) {
   const [active, setActive] = useState(false);
+  const { lang } = useI18n();
   const scale = useSharedValue(1);
   const dur = theme.orbit.duration;
 
@@ -104,7 +106,7 @@ const Satellite = memo(function Satellite({
           onPress={() => onPress(app.id)}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel={`${app.name} — ${theme.name.fr}`}
+          accessibilityLabel={`${app.name} — ${theme.name[lang]}`}
         >
           <Animated.View style={grow}>
             <AppLogo app={app} size={tile} />
@@ -136,6 +138,7 @@ const Satellite = memo(function Satellite({
  */
 export function OrbitSystem({ size, onPressApp }: { size: number; onPressApp: (id: string) => void }) {
   const { catalog, appById } = useCatalog();
+  const { lang, t: txt } = useI18n();
   const reduce = useReducedMotion();
   const k = size / VB;
   const tile = Math.round(Math.min(54, Math.max(34, size * 0.1)));
@@ -185,7 +188,7 @@ export function OrbitSystem({ size, onPressApp }: { size: number; onPressApp: (i
               textAnchor="middle"
             >
               <TextPath href={`#arc-${th.id}`} startOffset="50%">
-                {th.name.fr.toUpperCase()}
+                {th.name[lang].toUpperCase()}
               </TextPath>
             </SvgText>
           )),
@@ -196,7 +199,7 @@ export function OrbitSystem({ size, onPressApp }: { size: number; onPressApp: (i
         entering={ZoomIn.delay(200).duration(900)}
         style={[styles.sun, { width: size * 0.222, height: size * 0.222, borderRadius: size, left: size * 0.389, top: size * 0.389 }]}
       >
-        <Image source={MARK} style={{ width: "88%", height: "88%" }} contentFit="contain" accessibilityLabel="Logo Kosmy" />
+        <Image source={MARK} style={{ width: "88%", height: "88%" }} contentFit="contain" accessibilityLabel={txt.common.logo("Kosmy")} />
       </Animated.View>
 
       <View style={[StyleSheet.absoluteFill, { left: size / 2, top: size / 2 }]} pointerEvents="box-none">

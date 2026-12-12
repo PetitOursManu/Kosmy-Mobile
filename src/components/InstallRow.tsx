@@ -4,8 +4,9 @@ import { Pressable, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 
 import { useCatalog } from "../catalog/CatalogProvider";
-import { formatSize } from "../store/github";
-import type { AppStatus } from "../store/StoreProvider";
+import { formatSize, useT, type Strings } from "../i18n";
+import { releaseMessage } from "../store/github";
+import { failureMessage, type AppStatus } from "../store/StoreProvider";
 import { colors } from "../theme";
 import { ActionButton } from "./ActionButton";
 import { AppLogo } from "./AppLogo";
@@ -15,23 +16,24 @@ import { Body, Mono, Serif } from "./Typo";
 const MARK = require("../../assets/brand/kosmy-mark.png");
 
 /** Ce qu'on sait de la version : installée, disponible, en téléchargement… */
-export function versionLine(s: AppStatus): string {
-  const t = s.task;
-  if (t?.phase === "downloading") return `${formatSize(t.written)} / ${formatSize(t.total)}`;
-  if (t?.phase === "waiting_user") return "Confirmez dans la fenêtre d'Android";
-  if (t?.phase === "error") return "Échec de l'installation";
+export function versionLine(s: AppStatus, t: Strings): string {
+  const task = s.task;
+  if (task?.phase === "downloading") return `${formatSize(task.written, t)} / ${formatSize(task.total, t)}`;
+  if (task?.phase === "waiting_user") return t.install.confirmInAndroid;
+  if (task?.phase === "error") return t.install.failed;
   const latest = s.release?.tag;
   const current = s.installed?.versionName;
   if (s.state === "update" && current && latest) return `v${current.replace(/^v/i, "")} → ${latest}`;
-  if (s.installed) return `${current ? `v${current.replace(/^v/i, "")}` : "Version inconnue"} · installée`;
-  if (s.releaseError && !s.release) return s.releaseError;
-  if (latest) return `${latest}${s.asset ? ` · ${formatSize(s.asset.size)}` : ""}`;
-  return "Recherche de la version…";
+  if (s.installed) return `${current ? `v${current.replace(/^v/i, "")}` : t.install.unknownVersion} · ${t.install.installedSuffix}`;
+  if (s.releaseError && !s.release) return releaseMessage(s.releaseError, t);
+  if (latest) return `${latest}${s.asset ? ` · ${formatSize(s.asset.size, t)}` : ""}`;
+  return t.install.searching;
 }
 
 /** Ligne d'une appli installable : logo, nom de la version Android, état et bouton d'action. */
 export function InstallRow({ status, index = 0 }: { status: AppStatus; index?: number }) {
   const { appById } = useCatalog();
+  const t = useT();
   const app = appById[status.item.id];
   const self = status.item.self;
 
@@ -55,20 +57,20 @@ export function InstallRow({ status, index = 0 }: { status: AppStatus; index?: n
             {status.item.android.name}
           </Serif>
           <Mono size={10} style={{ marginTop: 4 }} color={status.state === "update" && !status.task ? colors.signal : colors.mute} numberOfLines={1}>
-            {versionLine(status)}
+            {versionLine(status, t)}
           </Mono>
         </View>
       </Pressable>
       {self && status.state !== "update" && !status.task ? (
         <Mono size={10} color={colors.mute}>
-          {status.release ? "À jour" : ""}
+          {status.release ? t.install.upToDate : ""}
         </Mono>
       ) : (
         <ActionButton status={status} />
       )}
       {status.task?.phase === "error" && (
         <Body size={13} color={colors.text2} style={styles.error}>
-          {status.task.message}
+          {failureMessage(status.task.failure, t)}
         </Body>
       )}
     </Animated.View>

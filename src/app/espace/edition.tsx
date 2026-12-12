@@ -11,7 +11,8 @@ import { SpaceLogo } from "../../admin/SpaceLogo";
 import { useCatalog } from "../../catalog/CatalogProvider";
 import { AppLogo } from "../../components/AppLogo";
 import { Field } from "../../components/Field";
-import { Body, Em, Mono, Serif } from "../../components/Typo";
+import { Body, emphasize, Mono, Serif } from "../../components/Typo";
+import { useI18n } from "../../i18n";
 import { colors, ease, gutter } from "../../theme";
 
 const fade = (d: number) => FadeInDown.duration(600).delay(d).easing(ease);
@@ -36,6 +37,7 @@ export default function Edition() {
   const insets = useSafeAreaInsets();
   const { catalog, appById } = useCatalog();
   const admin = useAdmin();
+  const { lang, t } = useI18n();
   const editing = params.id ? admin.spaces.find((s) => s.id === params.id) : undefined;
 
   const [choice, setChoice] = useState<string | null>(
@@ -66,9 +68,9 @@ export default function Edition() {
   const save = async () => {
     setError(null);
     const finalName = choice === OTHER ? name.trim() : (app?.name ?? "");
-    if (!finalName) return setError("Donnez un nom à cette appli.");
+    if (!finalName) return setError(t.edit.needName);
     const n = normalizeBase(address, app?.admin?.path);
-    if ("error" in n) return setError(n.error);
+    if ("error" in n) return setError(t.address[n.error]);
     const input = { appId: app ? app.id : null, name: finalName, base: n.base, path: adminPath.startsWith("/") ? adminPath : `/${adminPath}` };
 
     // Première tentative : on vérifie que l'adresse répond. La seconde enregistre quand même.
@@ -97,7 +99,7 @@ export default function Edition() {
     } catch (e) {
       // Téléphone relié à Kosmy Board, qui a refusé ou n'a pas répondu : rien n'est changé.
       setBusy(false);
-      setError(boardMessage(e));
+      setError(boardMessage(e, t));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     }
   };
@@ -105,21 +107,19 @@ export default function Edition() {
   const confirmRemove = () => {
     if (!editing) return;
     Alert.alert(
-      `Supprimer ${editing.name} ?`,
-      admin.board
-        ? "L'instance disparaît de Kosmy et de votre Kosmy Board, et sa session est effacée de ce téléphone. Rien n'est supprimé sur le serveur de l'appli."
-        : "L'instance disparaît de Kosmy, et sa session est effacée de ce téléphone. Rien n'est supprimé sur le serveur.",
+      t.edit.removeTitle(editing.name),
+      admin.board ? t.edit.removeTextBoard : t.edit.removeText,
       [
-        { text: "Annuler", style: "cancel" },
+        { text: t.common.cancel, style: "cancel" },
         {
-          text: "Supprimer",
+          text: t.edit.remove,
           style: "destructive",
           onPress: async () => {
             try {
               await admin.remove(editing.id);
               router.back();
             } catch (e) {
-              setError(boardMessage(e));
+              setError(boardMessage(e, t));
             }
           },
         },
@@ -130,12 +130,12 @@ export default function Edition() {
   const confirmForget = () => {
     if (!editing) return;
     Alert.alert(
-      "Se déconnecter ?",
-      `Kosmy oublie la session de ${editing.name} sur ce téléphone. Il faudra vous reconnecter à la prochaine ouverture.`,
+      t.edit.forgetTitle,
+      t.edit.forgetText(editing.name),
       [
-        { text: "Annuler", style: "cancel" },
+        { text: t.common.cancel, style: "cancel" },
         {
-          text: "Se déconnecter",
+          text: t.common.signOut,
           onPress: async () => {
             await admin.forget(editing.id);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -155,21 +155,15 @@ export default function Edition() {
         contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40, paddingHorizontal: gutter }}
       >
         <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" style={styles.back}>
-          <Mono color={colors.paper}>← Retour</Mono>
+          <Mono color={colors.paper}>{t.common.back}</Mono>
         </Pressable>
 
         <Animated.View entering={fade(0)}>
-          <Mono style={{ marginBottom: 14 }}>{editing ? "Modifier l'instance" : "Nouvelle instance"}</Mono>
+          <Mono style={{ marginBottom: 14 }}>{editing ? t.edit.editKicker : t.edit.newKicker}</Mono>
           <Serif size={50} accessibilityRole="header">
-            {choice ? (
-              <>
-                Où se trouve <Em color={colors.signal}>{choice === OTHER ? "votre appli" : app?.name}</Em> ?
-              </>
-            ) : (
-              <>
-                Quelle <Em color={colors.signal}>appli</Em> ?
-              </>
-            )}
+            {choice
+              ? emphasize(t.edit.whereTitle, colors.signal, { name: choice === OTHER ? t.edit.yourApp : (app?.name ?? "") })
+              : emphasize(t.edit.whichTitle, colors.signal)}
           </Serif>
         </Animated.View>
 
@@ -186,7 +180,7 @@ export default function Edition() {
                 <View style={{ flex: 1 }}>
                   <Serif size={24}>{a.name}</Serif>
                   <Body size={13} color={colors.mute} numberOfLines={1}>
-                    {a.text.fr.line}
+                    {a.text[lang].line}
                   </Body>
                 </View>
                 <Mono color={colors.signal}>→</Mono>
@@ -199,11 +193,9 @@ export default function Edition() {
             >
               <SpaceLogo space={{ appId: null, name: "+" }} size={44} />
               <View style={{ flex: 1 }}>
-                <Serif size={24}>
-                  Autre <Em>appli web</Em>
-                </Serif>
+                <Serif size={24}>{emphasize(t.edit.otherTitle)}</Serif>
                 <Body size={13} color={colors.mute} numberOfLines={1}>
-                  N'importe quel site avec une page d'administration
+                  {t.edit.otherText}
                 </Body>
               </View>
               <Mono color={colors.signal}>→</Mono>
@@ -214,37 +206,37 @@ export default function Edition() {
             <View style={styles.chosen}>
               <SpaceLogo space={{ appId: app?.id ?? null, name: choice === OTHER ? name || "?" : (app?.name ?? "?") }} size={40} />
               <Body weight="medium" color={colors.paper} style={{ flex: 1 }}>
-                {choice === OTHER ? "Autre appli web" : app?.name}
+                {choice === OTHER ? t.edit.other : app?.name}
               </Body>
               {!editing && (
                 <Pressable onPress={() => setChoice(null)} hitSlop={10} accessibilityRole="button">
-                  <Mono>Changer</Mono>
+                  <Mono>{t.edit.change}</Mono>
                 </Pressable>
               )}
             </View>
 
             {choice === OTHER && (
               <Field
-                label="Nom"
+                label={t.edit.name}
                 value={name}
                 onChangeText={(v) => {
                   setName(v);
                   setError(null);
                 }}
-                placeholder="Mon appli"
+                placeholder={t.edit.namePlaceholder}
                 autoCapitalize="sentences"
                 returnKeyType="next"
               />
             )}
             <Field
-              label="Adresse de votre instance"
+              label={t.edit.address}
               value={address}
               onChangeText={(v) => {
                 setAddress(v);
                 setUnreachable(false);
                 setError(null);
               }}
-              placeholder={app ? `https://${app.id}.mondomaine.fr` : "https://monappli.mondomaine.fr"}
+              placeholder={t.edit.addressPlaceholder(app ? app.id : t.edit.defaultSub)}
               keyboardType="url"
               autoCapitalize="none"
               autoCorrect={false}
@@ -255,7 +247,7 @@ export default function Edition() {
               autoFocus={!editing}
             />
             <Field
-              label="Page d'administration"
+              label={t.edit.adminPage}
               value={path}
               onChangeText={(v) => {
                 setPath(v);
@@ -264,12 +256,12 @@ export default function Edition() {
               placeholder={app?.admin?.path ?? "/"}
               autoCapitalize="none"
               autoCorrect={false}
-              hint={app ? `Déjà renseignée pour ${app.name}. À changer seulement si votre instance est différente.` : undefined}
+              hint={app ? t.edit.adminPageHint(app.name) : undefined}
             />
 
             {preview && (
               <View style={styles.preview}>
-                <Mono size={10}>Kosmy ouvrira</Mono>
+                <Mono size={10}>{t.edit.willOpen}</Mono>
                 <Body size={14} color={colors.paper} style={{ marginTop: 4 }} selectable>
                   {preview}
                 </Body>
@@ -278,7 +270,7 @@ export default function Edition() {
 
             {preview && isCleartext(preview) && (
               <Body size={13} color={colors.danger} style={{ marginTop: 12 }}>
-                Adresse non chiffrée (http) : à garder pour votre réseau local. Sur Internet, votre mot de passe circulerait en clair.
+                {t.edit.cleartext}
               </Body>
             )}
             {error && (
@@ -288,8 +280,7 @@ export default function Edition() {
             )}
             {unreachable && (
               <Body size={14} color={colors.danger} style={{ marginTop: 14 }}>
-                Kosmy n'arrive pas à joindre cette adresse. Vérifiez-la, ou enregistrez-la quand même si le serveur n'est accessible que
-                depuis un autre réseau.
+                {t.edit.unreachable}
               </Body>
             )}
 
@@ -300,7 +291,7 @@ export default function Edition() {
               accessibilityRole="button"
             >
               <Body weight="semi" size={15} color={colors.bg}>
-                {busy === "save" ? "Enregistrement…" : busy ? "Vérification de l'adresse…" : unreachable ? "Enregistrer quand même" : editing ? "Enregistrer" : "Ajouter et ouvrir →"}
+                {busy === "save" ? t.edit.saving : busy ? t.edit.checking : unreachable ? t.edit.saveAnyway : editing ? t.edit.save : t.edit.addAndOpen}
               </Body>
             </Pressable>
 
@@ -308,15 +299,15 @@ export default function Edition() {
               <View style={styles.danger}>
                 <Pressable onPress={confirmForget} style={styles.link} accessibilityRole="button">
                   <Body weight="medium" size={15} color={colors.paper}>
-                    Se déconnecter
+                    {t.common.signOut}
                   </Body>
-                  <Mono size={10}>Efface la session sur ce téléphone</Mono>
+                  <Mono size={10}>{t.edit.forgetHint}</Mono>
                 </Pressable>
                 <Pressable onPress={confirmRemove} style={styles.link} accessibilityRole="button">
                   <Body weight="medium" size={15} color={colors.danger}>
-                    Supprimer l'instance
+                    {t.edit.removeInstance}
                   </Body>
-                  <Mono size={10}>{admin.board ? "Retirée aussi de votre Kosmy Board" : "Rien n'est supprimé sur le serveur"}</Mono>
+                  <Mono size={10}>{admin.board ? t.edit.removeHintBoard : t.edit.removeHint}</Mono>
                 </Pressable>
               </View>
             )}

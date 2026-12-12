@@ -15,6 +15,7 @@ import Animated, {
 
 import { useCatalog } from "../catalog/CatalogProvider";
 import type { CatalogApp } from "../catalog/types";
+import { useI18n } from "../i18n";
 import { useStore } from "../store/StoreProvider";
 import { colors, ease, fonts, gutter } from "../theme";
 import { AppLogo } from "./AppLogo";
@@ -41,6 +42,8 @@ export const rowEntering = (delay: number) => (_: EntryAnimationsValues) => {
 export function AppRow({ app, index }: { app: CatalogApp; index: number }) {
   const { themeById } = useCatalog();
   const { statuses } = useStore();
+  const { lang, t } = useI18n();
+  const text = app.text[lang];
   const [pressed, setPressed] = useState(false);
   const p = useSharedValue(0);
 
@@ -54,9 +57,9 @@ export function AppRow({ app, index }: { app: CatalogApp; index: number }) {
   const tag = !app.android
     ? null
     : s?.state === "update"
-      ? { label: "Mise à jour", signal: true }
+      ? { label: t.catalogue.tagUpdate, signal: true }
       : s?.installed
-        ? { label: "Installée", signal: false }
+        ? { label: t.catalogue.tagInstalled, signal: false }
         : { label: "APK", signal: false };
 
   return (
@@ -72,7 +75,7 @@ export function AppRow({ app, index }: { app: CatalogApp; index: number }) {
         }}
         onPress={() => router.push({ pathname: "/app/[id]", params: { id: app.id } })}
         accessibilityRole="button"
-        accessibilityLabel={`${app.name}, ${app.text.fr.line}`}
+        accessibilityLabel={`${app.name}, ${text.line}`}
         style={styles.row}
       >
         <Animated.View style={[styles.fill, { backgroundColor: app.color }, bg]} />
@@ -96,10 +99,10 @@ export function AppRow({ app, index }: { app: CatalogApp; index: number }) {
           <Animated.Text style={[styles.arrow, ink, arrow]}>↗</Animated.Text>
         </View>
         <Animated.Text style={[styles.meta, soft]}>
-          {app.n} — {themeById[app.theme]?.name.fr.toUpperCase()}
+          {app.n} — {themeById[app.theme]?.name[lang].toUpperCase()}
         </Animated.Text>
-        <Animated.Text style={[styles.line1, ink]}>{app.text.fr.line}</Animated.Text>
-        <Animated.Text style={[styles.line2, soft]}>{app.text.fr.more}</Animated.Text>
+        <Animated.Text style={[styles.line1, ink]}>{text.line}</Animated.Text>
+        <Animated.Text style={[styles.line2, soft]}>{text.more}</Animated.Text>
       </Pressable>
     </Animated.View>
   );

@@ -12,25 +12,17 @@ import { AppLogo } from "../../components/AppLogo";
 import { rowEntering } from "../../components/AppRow";
 import { StatusScrim } from "../../components/Decor";
 import { useBoardNotifications } from "../../notifications/NotificationsProvider";
-import { Body, Em, Mono, Serif } from "../../components/Typo";
+import { Body, emphasize, Mono, Serif } from "../../components/Typo";
+import { ago, useT } from "../../i18n";
 import { colors, ease, gutter } from "../../theme";
 
 const fade = (d: number) => FadeInDown.duration(800).delay(d).easing(ease);
-
-/** « à l'instant », « il y a 5 min », « il y a 2 h », « il y a 3 j ». */
-function ago(ts?: number) {
-  if (!ts) return "jamais";
-  const min = Math.round((Date.now() - ts) / 60_000);
-  if (min < 1) return "à l'instant";
-  if (min < 60) return `il y a ${min} min`;
-  const h = Math.round(min / 60);
-  return h < 24 ? `il y a ${h} h` : `il y a ${Math.round(h / 24)} j`;
-}
 
 export default function Admin() {
   const insets = useSafeAreaInsets();
   const { catalog } = useCatalog();
   const admin = useAdmin();
+  const t = useT();
   const withAdmin = catalog.apps.filter((a) => a.admin);
   const spaces = [...admin.spaces].sort((a, b) => (b.openedAt ?? b.addedAt) - (a.openedAt ?? a.addedAt));
 
@@ -57,14 +49,11 @@ export default function Admin() {
         }
       >
         <Animated.View entering={fade(0)}>
-          <Mono style={{ marginBottom: 14 }}>(04) — Vos instances</Mono>
+          <Mono style={{ marginBottom: 14 }}>{t.admin.kicker}</Mono>
           <Serif size={58} accessibilityRole="header">
-            Espaces <Em color={colors.signal}>admin</Em>
+            {emphasize(t.admin.title, colors.signal)}
           </Serif>
-          <Body style={{ marginTop: 16 }}>
-            Le panneau d'administration de vos applis, même celles qui n'existent que sur le web. Vous vous connectez dans la page,
-            comme dans un navigateur : Kosmy garde la session ouverte, jamais votre mot de passe.
-          </Body>
+          <Body style={{ marginTop: 16 }}>{t.admin.text}</Body>
         </Animated.View>
 
         <Animated.View entering={fade(100)}>
@@ -74,7 +63,7 @@ export default function Admin() {
             onPress={() => router.push("/espace/edition")}
           >
             <Body weight="semi" size={15} color={colors.bg}>
-              + Ajouter une instance
+              {t.admin.add}
             </Body>
           </Pressable>
         </Animated.View>
@@ -82,7 +71,7 @@ export default function Admin() {
         {spaces.length > 0 ? (
           // Des clés différentes : sinon la liste réutilise la vue de la carte vide et en garde le cadre (bordure, fond).
           <Animated.View key="list" entering={fade(160)} style={{ marginTop: 34 }}>
-            <Mono style={{ marginBottom: 6 }}>Instances ({spaces.length})</Mono>
+            <Mono style={{ marginBottom: 6 }}>{t.admin.instances(spaces.length)}</Mono>
             <View style={{ borderBottomWidth: 1, borderBottomColor: colors.line }}>
               {spaces.map((s, i) => (
                 <Animated.View key={s.id} entering={rowEntering(200 + i * 60)} layout={LinearTransition.duration(300)}>
@@ -94,16 +83,16 @@ export default function Admin() {
         ) : (
           admin.ready && (
             <Animated.View key="empty" entering={fade(160)} style={styles.empty}>
-              <Mono color={colors.paper}>Aucune instance pour l'instant</Mono>
+              <Mono color={colors.paper}>{t.admin.emptyTitle}</Mono>
               <Body size={14} style={{ marginTop: 8 }}>
-                Choisissez une appli, puis donnez l'adresse où vous l'hébergez.
+                {t.admin.emptyText}
               </Body>
               <View style={styles.quick}>
                 {withAdmin.map((a) => (
                   <Pressable
                     key={a.id}
                     accessibilityRole="button"
-                    accessibilityLabel={`Ajouter une instance ${a.name}`}
+                    accessibilityLabel={t.admin.addFor(a.name)}
                     onPress={() => router.push({ pathname: "/espace/edition", params: { app: a.id } })}
                     style={({ pressed }) => [styles.quickItem, pressed && { opacity: 0.6 }]}
                   >
@@ -124,11 +113,9 @@ export default function Admin() {
 
         <Animated.View entering={fade(260)} style={styles.lock}>
           <View style={{ flex: 1 }}>
-            <Mono color={colors.paper}>Verrouillage</Mono>
+            <Mono color={colors.paper}>{t.admin.lock}</Mono>
             <Body size={14} style={{ marginTop: 6 }}>
-              {admin.lockAvailable
-                ? "Demander l'empreinte ou le code du téléphone avant d'ouvrir un espace admin."
-                : "Aucun verrouillage d'écran n'est configuré sur ce téléphone : Kosmy n'a rien à demander."}
+              {admin.lockAvailable ? t.admin.lockText : t.admin.lockUnavailable}
             </Body>
           </View>
           <Switch
@@ -139,12 +126,12 @@ export default function Admin() {
             }}
             trackColor={{ false: colors.lineStrong, true: colors.signal }}
             thumbColor={admin.lockAvailable ? colors.paper : colors.mute}
-            accessibilityLabel="Verrouiller les espaces admin"
+            accessibilityLabel={t.admin.lockLabel}
           />
         </Animated.View>
 
         <Mono size={10} style={{ marginTop: 26, lineHeight: 16 }}>
-          Supprimer une instance efface aussi sa session sur ce téléphone
+          {t.admin.footnote}
         </Mono>
       </ScrollView>
       <StatusScrim />
@@ -156,16 +143,17 @@ export default function Admin() {
 function BoardSection() {
   const admin = useAdmin();
   const notif = useBoardNotifications();
+  const t = useT();
   const b = admin.board;
 
   const confirmUnlink = () =>
     Alert.alert(
-      "Se déconnecter du Board ?",
-      "Les espaces restent sur ce téléphone, mais ne seront plus synchronisés avec votre Kosmy Board.",
+      t.board.unlinkTitle,
+      t.board.unlinkText,
       [
-        { text: "Annuler", style: "cancel" },
+        { text: t.common.cancel, style: "cancel" },
         {
-          text: "Se déconnecter",
+          text: t.common.signOut,
           style: "destructive",
           onPress: () => {
             admin.unlinkBoard();
@@ -183,7 +171,7 @@ function BoardSection() {
           <Mono color={colors.paper}>Kosmy Board</Mono>
         </View>
         <Body size={14} style={{ marginTop: 12 }}>
-          Retrouvez ici les instances déjà ajoutées sur votre Kosmy Board, et inversement. Vous ne vous connectez qu'une fois.
+          {t.board.intro}
         </Body>
         {admin.syncError && (
           <Body size={13} color={colors.danger} style={{ marginTop: 8 }}>
@@ -194,10 +182,10 @@ function BoardSection() {
           onPress={() => router.push("/board")}
           style={({ pressed }) => [styles.outline, pressed && { opacity: 0.7 }]}
           accessibilityRole="button"
-          accessibilityLabel="Se connecter à Kosmy Board"
+          accessibilityLabel={t.board.signInLabel}
         >
           <Body weight="semi" size={14} color={colors.paper}>
-            Se connecter →
+            {t.board.signIn}
           </Body>
         </Pressable>
       </View>
@@ -210,7 +198,7 @@ function BoardSection() {
         <BoardLogo size={40} />
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <View style={[styles.dot, { backgroundColor: admin.syncError ? colors.danger : colors.signal }]} />
-          <Mono color={colors.paper}>Kosmy Board · Synchronisé</Mono>
+          <Mono color={colors.paper}>{t.board.synced}</Mono>
         </View>
       </View>
       <Body size={14} color={colors.paper} style={{ marginTop: 12 }} numberOfLines={1}>
@@ -220,7 +208,7 @@ function BoardSection() {
         {hostOf(b.url)}
       </Mono>
       <Mono size={10} numberOfLines={1} style={{ marginTop: 4 }}>
-        {admin.syncing ? "Synchronisation…" : `Mis à jour ${ago(b.syncedAt)}`}
+        {admin.syncing ? t.board.syncing : t.board.updated(ago(b.syncedAt, t))}
       </Mono>
       {admin.syncError && (
         <Body size={13} color={colors.danger} style={{ marginTop: 8 }}>
@@ -231,10 +219,10 @@ function BoardSection() {
         onPress={() => router.push("/notifications")}
         style={({ pressed }) => [styles.notifRow, pressed && { opacity: 0.7 }]}
         accessibilityRole="button"
-        accessibilityLabel={notif.unread ? `Notifications, ${notif.unread} non lues` : "Notifications"}
+        accessibilityLabel={notif.unread ? t.board.notificationsLabel(notif.unread) : t.board.notifications}
       >
         <Body weight="semi" size={14} color={colors.paper} style={{ flex: 1 }}>
-          Notifications
+          {t.board.notifications}
         </Body>
         {notif.unread ? (
           <View style={styles.badge}>
@@ -250,7 +238,7 @@ function BoardSection() {
       {notif.permission !== "granted" && (
         <Pressable onPress={notif.enable} hitSlop={8} style={{ marginTop: 10 }} accessibilityRole="button">
           <Mono color={colors.danger}>
-            {notif.permission === "denied" ? "Notifications bloquées · ouvrir les réglages" : "Autoriser les notifications sur ce téléphone"}
+            {notif.permission === "denied" ? t.board.notifBlocked : t.board.notifAllow}
           </Mono>
         </Pressable>
       )}
@@ -264,10 +252,10 @@ function BoardSection() {
           hitSlop={8}
           accessibilityRole="button"
         >
-          <Mono color={colors.signal}>Synchroniser</Mono>
+          <Mono color={colors.signal}>{t.board.sync}</Mono>
         </Pressable>
         <Pressable onPress={confirmUnlink} hitSlop={8} accessibilityRole="button">
-          <Mono>Se déconnecter</Mono>
+          <Mono>{t.common.signOut}</Mono>
         </Pressable>
       </View>
     </View>
@@ -276,13 +264,14 @@ function BoardSection() {
 
 function SpaceRow({ space, onOpen }: { space: AdminSpace; onOpen: () => void }) {
   const clear = isCleartext(space.base);
+  const t = useT();
   return (
     <View style={styles.row}>
       <Pressable
         onPress={onOpen}
         style={({ pressed }) => [styles.rowMain, pressed && { opacity: 0.6 }]}
         accessibilityRole="button"
-        accessibilityLabel={`Ouvrir ${space.name}, ${hostOf(space.base)}`}
+        accessibilityLabel={t.admin.openLabel(space.name, hostOf(space.base))}
       >
         <SpaceLogo space={space} size={48} />
         <View style={{ flex: 1 }}>
@@ -291,7 +280,7 @@ function SpaceRow({ space, onOpen }: { space: AdminSpace; onOpen: () => void }) 
           </Serif>
           <Mono size={10} numberOfLines={1} style={{ marginTop: 4 }}>
             {hostOf(space.base)}
-            {clear ? <Mono size={10} color={colors.danger}>{"  ·  Non chiffré"}</Mono> : null}
+            {clear ? <Mono size={10} color={colors.danger}>{`  ·  ${t.common.notEncrypted}`}</Mono> : null}
           </Mono>
         </View>
         <Mono color={colors.signal} size={16}>
@@ -303,9 +292,9 @@ function SpaceRow({ space, onOpen }: { space: AdminSpace; onOpen: () => void }) 
         hitSlop={8}
         style={styles.edit}
         accessibilityRole="button"
-        accessibilityLabel={`Modifier ${space.name}`}
+        accessibilityLabel={t.admin.editLabel(space.name)}
       >
-        <Mono size={10}>Modifier</Mono>
+        <Mono size={10}>{t.admin.edit}</Mono>
       </Pressable>
     </View>
   );

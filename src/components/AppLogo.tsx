@@ -3,6 +3,7 @@ import { View, type ViewStyle } from "react-native";
 
 import { useCatalog } from "../catalog/CatalogProvider";
 import type { CatalogApp } from "../catalog/types";
+import { useT } from "../i18n";
 import { colors } from "../theme";
 
 /**
@@ -11,6 +12,7 @@ import { colors } from "../theme";
  */
 export function AppLogo({ app, size = 48, style }: { app: CatalogApp; size?: number; style?: ViewStyle }) {
   const { logo } = useCatalog();
+  const t = useT();
   const { source, placeholder } = logo(app);
   const inset = app.tile ? 0.72 : 1;
   return (
@@ -37,7 +39,7 @@ export function AppLogo({ app, size = 48, style }: { app: CatalogApp; size?: num
         contentFit={app.tile ? "contain" : "cover"}
         transition={0}
         style={{ width: size * inset, height: size * inset }}
-        accessibilityLabel={`Logo ${app.name}`}
+        accessibilityLabel={t.common.logo(app.name)}
       />
     </View>
   );

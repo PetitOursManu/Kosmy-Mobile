@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { GITHUB_API } from "../config";
+import type { Strings } from "../i18n";
 
 export interface ReleaseAsset {
   name: string;
@@ -16,6 +17,17 @@ export interface Release {
   htmlUrl: string;
   assets: ReleaseAsset[];
 }
+
+/** Pourquoi la dernière release n'a pas pu être lue. Le texte est choisi à l'affichage, selon la langue. */
+export type ReleaseFailure = { code: "offline" | "none" | "rate" } | { code: "http"; status: number };
+
+export class ReleaseError extends Error {
+  constructor(public failure: ReleaseFailure) {
+    super(failure.code);
+  }
+}
+
+export const releaseMessage = (f: ReleaseFailure, t: Strings) => (f.code === "http" ? t.install.release.http(f.status) : t.install.release[f.code]);
 
 interface Cached {
   etag: string | null;
@@ -46,15 +58,15 @@ export async function fetchLatestRelease(owner: string, repo: string): Promise<R
     res = await fetch(`${GITHUB_API}/repos/${owner}/${repo}/releases/latest`, { headers });
   } catch {
     if (cached) return cached.release;
-    throw new Error("Pas de connexion à GitHub");
+    throw new ReleaseError({ code: "offline" });
   }
 
   if (res.status === 304 && cached) return cached.release;
   if (!res.ok) {
     if (cached) return cached.release;
-    if (res.status === 404) throw new Error("Aucune release publiée");
-    if (res.status === 403 || res.status === 429) throw new Error("Limite de l'API GitHub atteinte, réessayez dans un moment");
-    throw new Error(`GitHub a répondu ${res.status}`);
+    if (res.status === 404) throw new ReleaseError({ code: "none" });
+    if (res.status === 403 || res.status === 429) throw new ReleaseError({ code: "rate" });
+    throw new ReleaseError({ code: "http", status: res.status });
   }
 
   const j = await res.json();
@@ -116,6 +128,3 @@ export function compareVersions(a: number[], b: number[]): number {
   }
   return 0;
 }
-
-export const formatSize = (bytes: number) =>
-  bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1).replace(".", ",")} Mo` : `${Math.max(1, Math.round(bytes / 1e3))} Ko`;

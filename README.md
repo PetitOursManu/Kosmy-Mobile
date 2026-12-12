@@ -10,6 +10,10 @@ versions Android publiées dans les releases GitHub de chaque dépôt.
 - **Admin** : le panneau d'administration de vos instances (Kanby, Crafty, Lumy…), même pour les applis
   qui n'existent que sur le web. On donne l'adresse de son instance, on se connecte dans la page, et Kosmy garde la session.
 
+Kosmy existe en **français et en anglais** : français sur un téléphone en français, anglais sinon.
+La langue se choisit aussi en bas de l'accueil (Auto, Français, English) et, depuis Android 13,
+dans les réglages du téléphone (*Applis → Kosmy → Langue*).
+
 Expo SDK 57, React Native 0.86, TypeScript, Expo Router et Reanimated, avec un petit module Kotlin
 (`modules/kosmy-installer`) pour PackageManager et PackageInstaller.
 
@@ -71,7 +75,8 @@ Kosmy réserve la place avant le chargement :
 à l'ouverture de la fiche, puis restent en cache.
 
 Les entrées incomplètes du catalogue sont ignorées plutôt que de casser l'application.
-Le fichier contient les textes en français et en anglais : le site pourra le lire aussi.
+Le fichier contient les textes en français et en anglais (`text`, le nom des thèmes, la légende des captures) :
+Kosmy affiche ceux de sa langue, et le français quand l'anglais manque. Le site et Kosmy Board lisent le même fichier.
 
 ## Développer
 
@@ -84,7 +89,11 @@ npx expo run:android      # build de développement sur l'émulateur ou le tél�
 npx expo start --dev-client
 ```
 
-Vérifications : `npx tsc --noEmit`.
+Vérifications : `npx tsc --noEmit` et `npx expo lint`.
+
+Les textes de l'interface sont dans [`src/i18n/strings.ts`](src/i18n/strings.ts), en français puis en anglais :
+TypeScript refuse une clé qui manque dans l'une des deux langues. Dans un composant, `useT()` donne les textes
+de la langue en cours ; dans un titre, les passages entre `*astérisques*` passent en italique.
 
 Les logos sont dans `assets/brand/` : `kosmy-logo.webp` pour Kosmy, `kosmy-board-logo.webp` pour Kosmy Board
 (affiché sur la carte Kosmy Board de l'onglet Admin, l'écran de connexion au Board et l'écran Notifications).

@@ -4,20 +4,15 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, ZoomIn } from "react-native-reanimated";
 
+import { useT } from "../i18n";
 import { useStore } from "../store/StoreProvider";
 import { colors, ease } from "../theme";
 import { Mono } from "./Typo";
 
-const LABELS: Record<string, string> = {
-  index: "Accueil",
-  catalogue: "Catalogue",
-  "mes-applis": "Mes applis",
-  admin: "Admin",
-};
-
 /** Barre d'onglets façon navigation du site : « (01) » au-dessus du nom, point vert sur l'onglet actif. */
 export function TabBar({ state, navigation, insets }: BottomTabBarProps) {
   const { updateCount } = useStore();
+  const t = useT();
   const [widths, setWidths] = useState<number[]>([]);
   const [lefts, setLefts] = useState<number[]>([]);
   const x = useSharedValue(0);
@@ -40,7 +35,7 @@ export function TabBar({ state, navigation, insets }: BottomTabBarProps) {
             key={route.key}
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
-            accessibilityLabel={`${LABELS[route.name]}${badge ? `, ${badge} mise${badge > 1 ? "s" : ""} à jour` : ""}`}
+            accessibilityLabel={`${t.tabs[route.name] ?? route.name}${badge ? `, ${t.updates(badge)}` : ""}`}
             onLayout={(e) => {
               const { x: lx, width } = e.nativeEvent.layout;
               setLefts((a) => Object.assign([...a], { [i]: lx }));
@@ -55,7 +50,7 @@ export function TabBar({ state, navigation, insets }: BottomTabBarProps) {
             }}
             style={styles.item}
           >
-            <TabLabel label={LABELS[route.name] ?? route.name} n={i + 1} focused={focused} />
+            <TabLabel label={t.tabs[route.name] ?? route.name} n={i + 1} focused={focused} />
             {badge > 0 && (
               <Animated.View entering={ZoomIn.duration(400)} style={styles.badge}>
                 <Mono size={10} color={colors.bg} weight="medium">

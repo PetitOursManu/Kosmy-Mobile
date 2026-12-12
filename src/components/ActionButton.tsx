@@ -10,6 +10,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { useT, type Strings } from "../i18n";
 import { useStore, type AppStatus } from "../store/StoreProvider";
 import { colors, ease } from "../theme";
 import { Body, Mono } from "./Typo";
@@ -17,39 +18,40 @@ import { Body, Mono } from "./Typo";
 type Kind = "primary" | "signal" | "outline" | "progress" | "busy";
 
 /** Libellé et style du bouton selon l'état de l'appli et de son installation. */
-export function actionFor(s: AppStatus): { label: string; kind: Kind; onPress?: "install" | "open" | "cancel" } {
+export function actionFor(s: AppStatus, t: Strings): { label: string; kind: Kind; onPress?: "install" | "open" | "cancel" } {
   const task = s.task;
   if (task) {
     switch (task.phase) {
       case "downloading":
         return { label: `${Math.round(task.progress * 100)} %`, kind: "progress", onPress: "cancel" };
       case "verifying":
-        return { label: "Vérification…", kind: "busy" };
+        return { label: t.install.verifying, kind: "busy" };
       case "installing":
-        return { label: "Installation…", kind: "busy" };
+        return { label: t.install.installing, kind: "busy" };
       case "waiting_user":
-        return { label: "À confirmer…", kind: "busy", onPress: "install" };
+        return { label: t.install.toConfirm, kind: "busy", onPress: "install" };
       case "done":
-        return { label: "Installée ✓", kind: "outline", onPress: "open" };
+        return { label: t.install.done, kind: "outline", onPress: "open" };
       case "error":
-        return { label: "Réessayer", kind: "primary", onPress: "install" };
+        return { label: t.common.retry, kind: "primary", onPress: "install" };
     }
   }
-  if (!s.release) return s.installed ? { label: "Ouvrir", kind: "outline", onPress: "open" } : { label: "Indisponible", kind: "busy" };
-  if (!s.asset && s.state !== "up_to_date" && s.state !== "unknown") return { label: "Incompatible", kind: "busy" };
+  if (!s.release) return s.installed ? { label: t.install.open, kind: "outline", onPress: "open" } : { label: t.install.unavailable, kind: "busy" };
+  if (!s.asset && s.state !== "up_to_date" && s.state !== "unknown") return { label: t.install.incompatible, kind: "busy" };
   switch (s.state) {
     case "not_installed":
-      return { label: "Installer", kind: "primary", onPress: "install" };
+      return { label: t.install.install, kind: "primary", onPress: "install" };
     case "update":
-      return { label: "Mettre à jour", kind: "signal", onPress: "install" };
+      return { label: t.install.update, kind: "signal", onPress: "install" };
     default:
-      return { label: "Ouvrir", kind: "outline", onPress: "open" };
+      return { label: t.install.open, kind: "outline", onPress: "open" };
   }
 }
 
 export function ActionButton({ status, wide }: { status: AppStatus; wide?: boolean }) {
   const store = useStore();
-  const a = actionFor(status);
+  const t = useT();
+  const a = actionFor(status, t);
   const reduce = useReducedMotion();
   const press = useSharedValue(1);
   const pulse = useSharedValue(1);
@@ -93,7 +95,7 @@ export function ActionButton({ status, wide }: { status: AppStatus; wide?: boole
       onPressOut={() => press.set(withTiming(1, { duration: 350, easing: ease }))}
       disabled={!a.onPress}
       accessibilityRole="button"
-      accessibilityLabel={a.kind === "progress" ? `Téléchargement ${a.label}, toucher pour annuler` : `${a.label} ${status.item.android.name}`}
+      accessibilityLabel={a.kind === "progress" ? t.install.downloadLabel(a.label) : `${a.label} ${status.item.android.name}`}
       hitSlop={6}
     >
       <Animated.View

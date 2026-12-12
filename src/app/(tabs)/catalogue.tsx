@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useCatalog } from "../../catalog/CatalogProvider";
 import { AppRow } from "../../components/AppRow";
-import { Body, Em, Mono, Serif } from "../../components/Typo";
+import { Body, emphasize, Mono, Serif } from "../../components/Typo";
+import { countWord, useI18n } from "../../i18n";
 import { StatusScrim } from "../../components/Decor";
 import { useStore } from "../../store/StoreProvider";
 import { colors, ease, gutter } from "../../theme";
@@ -32,6 +33,7 @@ export default function CatalogueScreen() {
   const insets = useSafeAreaInsets();
   const { catalog, refresh, refreshing } = useCatalog();
   const store = useStore();
+  const { lang, t } = useI18n();
   const [filter, setFilter] = useState<string | null>(null);
   const apps = filter ? catalog.apps.filter((a) => a.theme === filter) : catalog.apps;
 
@@ -60,29 +62,26 @@ export default function CatalogueScreen() {
     >
       <View style={{ paddingHorizontal: gutter }}>
         <Animated.View entering={fade(0)}>
-          <Mono style={{ marginBottom: 14 }}>(02) — Catalogue</Mono>
+          <Mono style={{ marginBottom: 14 }}>{t.catalogue.kicker}</Mono>
           <Serif size={58} accessibilityRole="header">
-            L'index <Em color={colors.mute}>des applis</Em>
+            {emphasize(t.catalogue.title, colors.mute)}
           </Serif>
         </Animated.View>
         <Animated.View entering={fade(100)}>
-          <Body style={{ marginTop: 16 }}>
-            {catalog.apps.length === 8 ? "Huit" : catalog.apps.length} outils, une même idée : ils tournent sur votre machine. Touchez une ligne,
-            elle prend la couleur de son application et ouvre sa fiche.
-          </Body>
+          <Body style={{ marginTop: 16 }}>{t.catalogue.text(countWord(catalog.apps.length, t))}</Body>
         </Animated.View>
       </View>
 
       <Animated.View entering={fade(200)}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label="Toutes" count={catalog.apps.length} active={!filter} onPress={() => pick(null)} />
-          {catalog.themes.map((t) => (
+          <Chip label={t.catalogue.all} count={catalog.apps.length} active={!filter} onPress={() => pick(null)} />
+          {catalog.themes.map((th) => (
             <Chip
-              key={t.id}
-              label={t.name.fr}
-              count={catalog.apps.filter((a) => a.theme === t.id).length}
-              active={filter === t.id}
-              onPress={() => pick(t.id)}
+              key={th.id}
+              label={th.name[lang]}
+              count={catalog.apps.filter((a) => a.theme === th.id).length}
+              active={filter === th.id}
+              onPress={() => pick(th.id)}
             />
           ))}
         </ScrollView>

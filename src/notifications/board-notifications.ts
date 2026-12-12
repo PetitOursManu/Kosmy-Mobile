@@ -6,6 +6,7 @@ import * as TaskManager from "expo-task-manager";
 import { Platform } from "react-native";
 
 import { BOARD_KEY, TOKEN_KEY } from "../admin/keys";
+import { langReady, strings } from "../i18n";
 
 /**
  * Notifications de Kosmy Board, sans service de Google : le téléphone demande au Board s'il y a du nouveau
@@ -92,9 +93,11 @@ export async function markRead(ids?: number[]): Promise<ListResult | null> {
 
 export async function ensureChannel() {
   if (Platform.OS !== "android") return;
+  // La tâche de fond tourne sans l'interface : on attend que la langue choisie soit lue.
+  await langReady;
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: "Kosmy Board",
-    description: "Ce que vos applis reliées à Kosmy Board vous signalent (une nouvelle demande dans Soundy…).",
+    description: strings().notif.channelDescription,
     importance: Notifications.AndroidImportance.HIGH,
     lightColor: "#c5f04a",
   });
@@ -144,7 +147,7 @@ export function checkNotifications(): Promise<number | null> {
           const more = unread.length - MAX_SHOWN;
           if (more > 0) {
             await Notifications.scheduleNotificationAsync({
-              content: { title: `${more} autre${more > 1 ? "s" : ""} notification${more > 1 ? "s" : ""}`, body: "Ouvrez Kosmy pour tout voir.", data: { kosmy: "board" } },
+              content: { title: strings().notif.more(more), body: strings().notif.moreBody, data: { kosmy: "board" } },
               trigger: Platform.OS === "android" ? { channelId: CHANNEL_ID } : null,
             });
           }
